@@ -43,3 +43,9 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 #toast{position:fixed;left:16px;right:16px;bottom:88px;z-index:20;background:var(--tx);color:var(--bg);padding:13px 16px;border-radius:10px;font-weight:600;text-align:center;opacity:0;transform:translateY(12px);pointer-events:none;transition:.2s}
 #toast.show{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+.linha{flex-wrap:wrap}
+.doc{background:#fff;color:#111;border:1px solid var(--bd);border-radius:12px;padding:18px;font-size:.95rem}
+.doc h2{font-size:1.2rem;margin:0 0 6px}.doc h3{font-size:1rem;margin:14px 0 4px}
+.doc table{width:100%;border-collapse:collapse}.doc th,.doc td{padding:6px 4px;border-bottom:1px solid #ccc;text-align:left}
+.doc .d,.doc th.d,.doc td.d{text-align:right;white-space:nowrap}
+@media print{.topo,.nav,.no-print,#toast{display:none!important}body{background:#fff}main{padding:0;max-width:none}.doc{border:0;padding:0}}

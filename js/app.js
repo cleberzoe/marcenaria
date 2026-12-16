@@ -73,7 +73,7 @@ const App = (() => {
 
   async function ir() {
     const c = location.hash.replace(/^#\//, '').split('?')[0] || 'inicio';
-    const r = rotas[c] || rotas.inicio, ativa = rotas[c] ? c : 'inicio';
+    const r = rotas[c] || rotas.inicio, ativa = r.nav || (rotas[c] ? c : 'inicio');
     $('#titulo').textContent = r.titulo;
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.r === (NAV.includes(ativa) ? ativa : 'mais')));
     const el = $('#tela'); el.innerHTML = '';
