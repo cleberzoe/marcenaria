@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gestão de Marcenaria</title>
+<meta name="theme-color" content="#2F5D50">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<script>try{var t=localStorage.getItem('tema')||'auto';var e=t==='escuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.tema=e?'escuro':'claro'}catch(_){}</script>
+</head>
+<body>
+<header class="topo"><h1 id="titulo">Início</h1></header>
+<main id="tela"></main>
+<nav class="nav">
+  <a href="#/inicio" data-r="inicio"><b>🏠</b>Início</a>
+  <a href="#/orcamentos" data-r="orcamentos"><b>📋</b>Orçamentos</a>
+  <a href="#/servicos" data-r="servicos"><b>🔨</b>Serviços</a>
+  <a href="#/agenda" data-r="agenda"><b>📅</b>Agenda</a>
+  <a href="#/mais" data-r="mais"><b>☰</b>Mais</a>
+</nav>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script src="js/versao.js"></script>
+<script src="js/db.js"></script>
+<script src="js/app.js"></script>
+<script src="js/config.js"></script>
+<script src="js/cadastros.js"></script>
+<script>App.iniciar()</script>
+</body>
+</html>
