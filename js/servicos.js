@@ -55,11 +55,16 @@ const Srv = (() => {
     const terceiros = [...new Set(ats.filter(a => ex[a.executorId]?.tipo === 'terceiro').map(a => a.executorId))];
     const dif = Math.abs(soma(ats.map(a => +a.valor || 0)) - (s.valorTotal || 0)) > 0.005;
     const L = (r, v) => v ? `<div class="linha"><span>${r}</span><b>${v}</b></div>` : '';
+    const lT = a => ex[a.executorId]?.tipo === 'terceiro';
+    const linA = a => `<div class="linha" data-at="${a.id}" role="button" tabindex="0" style="cursor:pointer"><span>${lT(a) ? '<span class="tag">TERCEIRIZADO</span>' : ''}${esc(a.descricao)}<small>${esc(tn[a.tipoServicoId] || '')} · ${lT(a) ? 'Terceirizado: ' : ''}${esc(ex[a.executorId]?.nome || '?')} · ${moeda(a.valor)}${lT(a) ? ` · repasse ${moeda(a.repasse)} · ${Orc.STT[a.statusTerceiro]}` : (a.repasse ? ` · combinado ${moeda(a.repasse)}` : '')}${a.prazo ? ' · prazo ' + data(a.prazo) : ''}</small></span><b>${STA[a.status]}</b></div>`;
+    const prop = ats.filter(a => !lT(a)), terc = ats.filter(lT);
+    const blocoAt = (prop.length ? '<h3 style="margin:6px 0">Execução própria e auxiliares</h3>' + prop.map(linA).join('') : '') +
+      (terc.length ? `<div class="bloco-terc"><h3 style="margin:6px 0">Executados por TERCEIRIZADOS</h3>${terc.map(linA).join('')}<div class="linha"><span>Total de repasse aos terceirizados</span><b>${moeda(soma(terc.map(a => +a.repasse || 0)))}</b></div></div>` : '') || '<p class="dica">Nenhuma atividade.</p>';
     el.innerHTML = `<div class="card"><h2>${esc(rotulo(s))} · ${esc(s.descricao || '')}</h2>
   ${L('Cliente', esc(c.nome || ''))}${L('Situação', ST[s.status])}${L('Início', data(s.dataInicio))}${L('Conclusão', data(s.dataConclusao))}${L('Garantia até', data(s.garantiaAte))}${L('Valor total', moeda(s.valorTotal))}
   ${dif ? `<p class="dica">As atividades somam ${moeda(soma(ats.map(a => +a.valor || 0)))}, diferente do valor total.</p>` : ''}</div>
-<div class="card"><h2>Atividades</h2>${ats.map(a => `<div class="linha" data-at="${a.id}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(a.descricao)}<small>${esc(tn[a.tipoServicoId] || '')} · ${esc(ex[a.executorId]?.nome || '?')} · ${moeda(a.valor)}${a.repasse ? ' · repasse ' + moeda(a.repasse) : ''}${a.prazo ? ' · prazo ' + data(a.prazo) : ''}</small></span><b>${STA[a.status]}</b></div>`).join('') || '<p class="dica">Nenhuma atividade.</p>'}
-  <button class="btn sec" data-a="addAt">+ Adicionar atividade</button></div>
+<div class="card"><h2>Atividades</h2>${blocoAt}
+  <button class="btn sec" data-a="addAt">+ Adicionar atividade</button><a class="btn mini sec" style="margin-top:10px" href="#/terceirizados">Cadastro de terceirizados</a></div>
 ${(s.materiais || []).length ? `<div class="card"><h2>Materiais</h2>${s.materiais.map(m => `<div class="linha"><span>${esc(m.item)}</span><span>${m.qtd} ${esc(m.unidade)}</span></div>`).join('')}<p class="dica">Fornecidos por: ${esc(Orc.FORN[s.fornecedor] || '')}</p></div>` : ''}
 <div class="card"><h2>Documentos e agenda</h2><a class="btn" href="#/fin-servico?id=${id}">Financeiro do serviço</a><a class="btn sec" href="#/os-interna?id=${id}">Ordem de serviço interna</a>
   ${terceiros.map(t => `<a class="btn sec" href="#/os-terceiro?s=${id}&e=${t}">OS do terceirizado: ${esc(ex[t].nome)}</a>`).join('')}
@@ -67,19 +72,10 @@ ${(s.materiais || []).length ? `<div class="card"><h2>Materiais</h2>${s.materiai
 ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir serviço</button><button class="btn sec" data-a="cancelar">Cancelar serviço</button>' : '<button class="btn sec" data-a="reabrir">Reabrir serviço</button>'}
 <button class="btn sec" data-a="editar">Editar dados</button><button class="btn perigo" data-a="excluir">Excluir serviço</button>`;
 
-    const form = async (a) => {
-      const exOp = exl.filter(e => e.ativo || e.id === a?.executorId).map(e => [e.id, e.nome + (e.tipo === 'terceiro' ? ' (terceiro)' : e.tipo === 'auxiliar' ? ' (auxiliar)' : '')]);
-      const r = await formulario(a ? 'Editar atividade' : 'Nova atividade', [
-        { nome: 'descricao', rotulo: 'Descrição', obrig: true }, { nome: 'tipoServicoId', rotulo: 'Tipo', tipo: 'select', opcoes: tipos.map(t => [t.id, t.nome]) },
-        { nome: 'executorId', rotulo: 'Quem executa', tipo: 'select', opcoes: exOp, padrao: 1 }, { nome: 'valor', rotulo: 'Valor da mão de obra (R$)', tipo: 'number', obrig: true },
-        { nome: 'repasseTipo', rotulo: 'Repasse ao executor', tipo: 'select', opcoes: [['padrao', 'Padrão do sistema (só terceiro)'], ['pct', 'Percentual (%)'], ['fixo', 'Valor fixo (R$)']], padrao: 'padrao' },
-        { nome: 'repasseValor', rotulo: 'Percentual ou valor do repasse', tipo: 'number' }, { nome: 'prazo', rotulo: 'Prazo', tipo: 'date' },
-        { nome: 'status', rotulo: 'Situação', tipo: 'select', opcoes: Object.entries(STA), padrao: 'pendente' },
-        { nome: 'statusTerceiro', rotulo: 'Situação com o terceirizado (só terceiro)', tipo: 'select', opcoes: Object.entries(Orc.STT), padrao: 'na' }], a || {});
-      if (!r) return;
-      const o = { servicoId: id, ...(a || {}), ...r, tipoServicoId: +r.tipoServicoId, executorId: +r.executorId }, e = ex[o.executorId];
+    const form = async a => {
+      const o = await Orc.formAtividade(a, true); if (!o) return;
+      o.servicoId = id; const e = await DB.obter('executores', o.executorId);
       if (!a || ['valor', 'repasseTipo', 'repasseValor', 'executorId'].some(k => o[k] !== a[k])) o.repasse = repasseCalc(o, e);
-      o.statusTerceiro = e?.tipo === 'terceiro' ? (o.statusTerceiro === 'na' ? 'pendente' : o.statusTerceiro) : 'na';
       await DB.salvar('atividades', o);
     };
     el.onclick = async e => {
@@ -141,7 +137,7 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
   <h2 style="margin-top:16px">Ordem de serviço interna nº ${esc(rotulo(s))}</h2>
   <p><b>Cliente:</b> ${esc(c.nome || '')}${c.telefone ? ' · ' + esc(c.telefone) : ''}${c.endereco ? '<br>' + esc(c.endereco).replace(/\n/g, '<br>') : ''}</p>
   <p><b>Serviço:</b> ${esc(s.descricao || '')}<br>Início: ${data(s.dataInicio)} · Situação: ${ST[s.status]}</p>
-  <h3>Atividades</h3>${tab(['Atividade', 'Executor', 'Prazo', 'Valor', 'Repasse'], ats.map(a => [esc(a.descricao) + `<br><small>${esc(tn[a.tipoServicoId] || '')}</small>`, esc(ex[a.executorId]?.nome || ''), data(a.prazo) || '-', moeda(a.valor), a.repasse ? moeda(a.repasse) : '-']))}
+  <h3>Atividades</h3>${tab(['Atividade', 'Executor', 'Prazo', 'Valor', 'Repasse'], ats.map(a => [esc(a.descricao) + `<br><small>${esc(tn[a.tipoServicoId] || '')}</small>`, (ex[a.executorId]?.tipo === 'terceiro' ? '<b>TERCEIRIZADO:</b> ' : '') + esc(ex[a.executorId]?.nome || ''), data(a.prazo) || '-', moeda(a.valor), a.repasse ? moeda(a.repasse) + (ex[a.executorId]?.tipo === 'auxiliar' ? ' (aux.)' : '') : '-']))}
   ${mats.length ? `<h3>Materiais (fornecidos por: ${esc(Orc.FORN[s.fornecedor] || '')})</h3>${tab(['Item', 'Qtd', 'Unit.', 'Total'], mats.map(m => [esc(m.item), `${m.qtd} ${esc(m.unidade)}`, moeda(m.preco), moeda(m.qtd * m.preco)]))}` : ''}
   <p class="d" style="font-size:1.15rem"><b>Valor total: ${moeda(s.valorTotal)}</b></p>${s.obs ? `<p><b>Obs.:</b> ${esc(s.obs)}</p>` : ''}
   ${assin('Responsável', 'Cliente')}</article>${rodape()}`;

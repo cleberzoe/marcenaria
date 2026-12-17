@@ -24,11 +24,14 @@ const Fin = (() => {
     const [rs, ats, ps, exl, cl] = await Promise.all([DB.porIndice('recebimentos', 'servicoId', id), DB.porIndice('atividades', 'servicoId', id), DB.porIndice('pagamentos', 'servicoId', id), DB.todos('executores'), DB.obter('clientes', s.clienteId)]);
     const ex = mapa(exl), c = calc(s, rs, ats, ps, ex), h = hoje();
     rs.sort((a, b) => (a.vencimento || a.dataRecebida || '').localeCompare(b.vencimento || b.dataRecebida || ''));
+    const rotSaldo = x => x.devido > 0.005 ? (x.saldo < -0.005 ? 'Pago a mais ' + moeda(-x.saldo) : moeda(x.saldo)) : 'Pago ' + moeda(x.pago);
+    const cartaoEx = (tipo, titulo, vazio, cls) => { const l = Object.entries(c.porEx).filter(([eid]) => ex[eid]?.tipo === tipo);
+      return `<div class="card ${cls || ''}"><h2>${titulo}</h2>${l.map(([eid, x]) => `<div class="linha" data-ex="${eid}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(ex[eid]?.nome || '?')}<small>${tipo === 'terceiro' ? 'Repasse' : 'Combinado'} ${moeda(x.devido)} · pago ${moeda(x.pago)}</small></span><b>${rotSaldo(x)}</b></div>`).join('') || `<p class="dica">${vazio}</p>`}</div>`; };
     el.innerHTML = `<a class="btn sec" href="#/servico?id=${id}">← ${esc(Srv.rotulo(s))} · ${esc(cl?.nome || '')}</a>
 <div class="card" style="margin-top:12px"><h2>Recebimentos</h2>${L('Valor do serviço', moeda(s.valorTotal))}${L('Já recebido', moeda(c.recebido))}${c.previsto ? L('Previsto (a vencer)', moeda(c.previsto)) : ''}${L('Saldo a receber', moeda(c.saldo), 1)}
   ${rs.map(r => `<div class="linha" data-rec="${r.id}" role="button" tabindex="0" style="cursor:pointer"><span>${moeda(r.valor)}<small>${r.status === 'recebido' ? 'Recebido em ' + data(r.dataRecebida) : 'Vence em ' + data(r.vencimento)} · ${FN[r.forma] || ''}</small></span><b>${r.status === 'recebido' ? 'Recebido' : r.vencimento < h ? 'Vencido' : 'Previsto'}</b></div>`).join('')}
   <button class="btn" data-a="novo">+ Registrar recebimento</button><button class="btn sec" data-a="parcelas">Gerar parcelas previstas</button></div>
-<div class="card"><h2>Repasses</h2>${Object.keys(c.porEx).length ? Object.entries(c.porEx).map(([eid, x]) => `<div class="linha" data-ex="${eid}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(ex[eid]?.nome || '?')}<small>Devido ${moeda(x.devido)} · pago ${moeda(x.pago)}</small></span><b>${x.saldo < -0.005 ? 'Pago a mais ' + moeda(-x.saldo) : moeda(x.saldo)}</b></div>`).join('') : '<p class="dica">Nenhum auxiliar ou terceiro neste serviço.</p>'}</div>`;
+${cartaoEx('terceiro', 'Repasses a TERCEIRIZADOS', 'Nenhum terceirizado neste serviço.', 'bloco-terc')}${cartaoEx('auxiliar', 'Pagamentos a auxiliares', 'Nenhum auxiliar neste serviço.')}`;
 
     const camposRec = [{ nome: 'valor', rotulo: 'Valor (R$)', tipo: 'number', obrig: true }, { nome: 'status', rotulo: 'Situação', tipo: 'select', opcoes: [['recebido', 'Recebido'], ['previsto', 'Previsto (a receber)']], padrao: 'recebido' },
       { nome: 'dataRecebida', rotulo: 'Data do recebimento', tipo: 'date', padrao: h }, { nome: 'vencimento', rotulo: 'Vencimento (se previsto)', tipo: 'date' }, { nome: 'forma', rotulo: 'Forma', tipo: 'select', opcoes: FORMAS, padrao: 'pix' }];
@@ -81,24 +84,23 @@ const Fin = (() => {
 
   // ---------- visão geral
   async function principal(el) {
-    const { ss, rs, ps, ats, ex, cm } = await tudo(), h = hoje(); let aReceber = 0, aRepassar = 0; const saldos = [], reps = [];
+    const { ss, rs, ps, ats, ex, cm } = await tudo(), h = hoje(); let aReceber = 0, aRepT = 0, aRepA = 0; const saldos = [], reps = [];
     for (const s of ss.filter(x => x.status !== 'cancelado')) {
       const c = calc(s, rs.filter(r => r.servicoId === s.id), ats.filter(a => a.servicoId === s.id), ps.filter(p => p.servicoId === s.id), ex);
       if (c.saldo > 0.005) { aReceber += c.saldo; saldos.push({ s, c }); }
-      for (const [eid, x] of Object.entries(c.porEx)) if (x.saldo > 0.005) { aRepassar += x.saldo; reps.push({ s, eid, x }); }
+      for (const [eid, x] of Object.entries(c.porEx)) if (x.saldo > 0.005) { if (ex[eid]?.tipo === 'terceiro') aRepT += x.saldo; else aRepA += x.saldo; reps.push({ s, eid, x }); }
     }
     const sm = mapa(ss), prev = rs.filter(r => r.status === 'previsto' && sm[r.servicoId] && sm[r.servicoId].status !== 'cancelado').sort((a, b) => a.vencimento.localeCompare(b.vencimento));
     const link = (s, esq, dir) => `<a class="linha" href="#/fin-servico?id=${s.id}"><span>${esq}</span><b>${dir}</b></a>`, nome = s => esc(`${Srv.rotulo(s)} · ${cm[s.clienteId]?.nome || ''}`);
-    el.innerHTML = `<div class="card"><h2>Resumo</h2>${L('A receber (saldo dos serviços)', moeda(aReceber), 1)}${L('Parcelas vencidas', moeda(soma(prev.filter(r => r.vencimento < h).map(r => r.valor))), 1)}${L('A repassar (terceiros e auxiliares)', moeda(aRepassar), 1)}</div>
+    el.innerHTML = `<div class="card"><h2>Resumo</h2>${L('A receber (saldo dos serviços)', moeda(aReceber), 1)}${L('Parcelas vencidas', moeda(soma(prev.filter(r => r.vencimento < h).map(r => r.valor))), 1)}${L('A repassar aos terceirizados', moeda(aRepT), 1)}${L('A pagar a auxiliares', moeda(aRepA), 1)}</div>
 <div class="card"><h2>Recebimentos previstos</h2>${prev.map(r => link(sm[r.servicoId], `${nome(sm[r.servicoId])}<small>${r.vencimento < h ? 'Vencido em ' : 'Vence em '}${data(r.vencimento)}</small>`, moeda(r.valor))).join('') || '<p class="dica">Nenhuma parcela prevista.</p>'}</div>
-<div class="card"><h2>Repasses a pagar</h2>${reps.map(({ s, eid, x }) => link(s, `${esc(ex[eid]?.nome || '?')}<small>${nome(s)}</small>`, moeda(x.saldo))).join('') || '<p class="dica">Nada a repassar.</p>'}</div>
-<div class="card"><h2>Saldo a receber por serviço</h2>${saldos.map(({ s, c }) => link(s, nome(s), moeda(c.saldo))).join('') || '<p class="dica">Nenhum saldo pendente.</p>'}</div>`;
+${[['terceiro', 'Repasses a TERCEIRIZADOS'], ['auxiliar', 'Pagamentos a auxiliares']].map(([t, tt]) => `<div class="card"><h2>${tt}</h2>${reps.filter(r => ex[r.eid]?.tipo === t).map(({ s, eid, x }) => link(s, `${esc(ex[eid]?.nome || '?')}<small>${nome(s)}</small>`, moeda(x.saldo))).join('') || '<p class="dica">Nada a pagar.</p>'}</div>`).join('')}`;
   }
 
   // ---------- relatórios mensais
   let mes = hoje().slice(0, 7);
   async function relatorios(el) {
-    const { ss, rs, ps, ex, cm } = await tudo(), sm = mapa(ss), [ano, m] = mes.split('-').map(Number), ini = mes + '-01', fim = mes + '-' + String(new Date(ano, m, 0).getDate()).padStart(2, '0');
+    const { ss, rs, ps, ats, ex, cm } = await tudo(), sm = mapa(ss), [ano, m] = mes.split('-').map(Number), ini = mes + '-01', fim = mes + '-' + String(new Date(ano, m, 0).getDate()).padStart(2, '0');
     const noMes = d => !!d && d.slice(0, 7) === mes, e = App.cfg;
     const fimDe = s => s.status === 'concluido' ? s.dataConclusao : s.status === 'cancelado' ? (s.dataCancelamento || s.dataInicio) : null;
     const lista = ss.filter(s => (s.dataInicio || '') <= fim && (!fimDe(s) || fimDe(s) >= ini));
@@ -108,18 +110,26 @@ const Fin = (() => {
     const pend = rs.filter(r => r.status === 'previsto' && noMes(r.vencimento)), cl = s => esc(`${Srv.rotulo(s)} · ${cm[s?.clienteId]?.nome || ''}`);
     const tr = o => `<div class="linha"><span>${o.e}<small>${o.s}</small></span><b>${o.d}</b></div>`;
     const sit = s => s.status === 'concluido' && noMes(s.dataConclusao) ? 'Concluído em ' + data(s.dataConclusao) : s.status === 'concluido' ? 'Concluído em ' + data(s.dataConclusao) + ' (depois)' : fimDe(s) && fimDe(s) <= fim ? 'Encerrado' : 'Em andamento';
+    const rotExec = e => !e ? '?' : e.tipo === 'terceiro' ? 'TERCEIRIZADO: ' + e.nome : e.tipo === 'auxiliar' ? 'Auxiliar: ' + e.nome : 'Você (dono)';
+    const atsDe = s => ats.filter(a => a.servicoId === s.id).sort((a, b) => a.id - b.id);
+    const quemFez = s => `<div class="dica" style="margin:0 0 10px 8px">${atsDe(s).map(a => `• ${esc(a.descricao)} — ${ex[a.executorId]?.tipo === 'terceiro' ? '<b>' + esc(rotExec(ex[a.executorId])) + '</b> (repasse ' + moeda(a.repasse) + ')' : esc(rotExec(ex[a.executorId]))}`).join('<br>') || 'Sem atividades cadastradas.'}</div>`;
+    const atsMes = prest.flatMap(atsDe), nTerc = atsMes.filter(a => ex[a.executorId]?.tipo === 'terceiro').length, porEx = {}, pagoEx = {};
+    atsMes.forEach(a => { const o = porEx[a.executorId] = porEx[a.executorId] || { n: 0, v: 0, r: 0 }; o.n++; o.v += +a.valor || 0; o.r += +a.repasse || 0; });
+    pag.forEach(p => pagoEx[p.executorId] = (pagoEx[p.executorId] || 0) + (+p.valor || 0));
+    const secaoExec = `<h3>Quem executou os serviços</h3>${Object.entries(porEx).map(([id, o]) => tr({ e: esc(rotExec(ex[id])), s: `${o.n} atividade(s) · valor das atividades ${moeda(o.v)}${ex[id]?.tipo !== 'dono' ? ' · repasse previsto ' + moeda(o.r) : ''}`, d: pagoEx[id] ? 'Pago ' + moeda(pagoEx[id]) : '' })).join('') || '<p class="dica">Nenhuma atividade.</p>'}`;
     const rotMes = new Date(mes + '-01T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
     el.innerHTML = `<div class="no-print"><div class="acoes"><button class="btn sec" data-m="-1">‹ Anterior</button><button class="btn sec" data-m="1">Próximo ›</button></div><input type="month" id="mes" value="${mes}" style="margin-top:10px"></div>
 <article class="doc" style="margin-top:12px">${e.empresaNome ? `<b>${esc(e.empresaNome)}</b><br>` : ''}<h2 style="text-transform:capitalize;margin-top:6px">Relatório de ${rotMes}</h2>
 <h3>Serviços</h3>
-${L('Prestados no mês', prest.length, 1)}${L('Concluídos', conc.length + ' · ' + moeda(soma(conc.map(s => s.valorTotal || 0))), 1)}${L('Em andamento ao fim do mês', ativos.length, 1)}${L('Cancelados', canc.length, 1)}
+${L('Prestados no mês', prest.length, 1)}${L('Concluídos', conc.length + ' · ' + moeda(soma(conc.map(s => s.valorTotal || 0))), 1)}${L('Em andamento ao fim do mês', ativos.length, 1)}${L('Cancelados', canc.length, 1)}${L('Atividades executadas por terceirizados', nTerc, 1)}
 <p class="dica">“Prestados” são os serviços em andamento ou concluídos durante o mês.</p>
-${prest.map(s => tr({ e: cl(s), s: esc(s.descricao || '') + ' · ' + sit(s), d: moeda(s.valorTotal) })).join('')}
+${prest.map(s => tr({ e: cl(s), s: esc(s.descricao || '') + ' · ' + sit(s), d: moeda(s.valorTotal) }) + quemFez(s)).join('')}
 ${canc.length ? `<h3>Cancelados no mês</h3>${canc.map(s => tr({ e: cl(s), s: esc(s.descricao || ''), d: moeda(s.valorTotal) })).join('')}` : ''}
+${secaoExec}
 <h3>Recebimentos e pagamentos</h3>
 ${L('Recebido no mês', moeda(soma(rec.map(r => +r.valor))), 1)}${L('Pago a terceiros e auxiliares', moeda(soma(pag.map(p => +p.valor))), 1)}${L('Saldo do mês', moeda(soma(rec.map(r => +r.valor)) - soma(pag.map(p => +p.valor))), 1)}${L('Previsto a receber (vence no mês)', moeda(soma(pend.map(r => +r.valor))), 1)}
 <h3>Recebimentos</h3>${rec.map(r => tr({ e: cl(sm[r.servicoId]), s: data(r.dataRecebida) + ' · ' + (FN[r.forma] || ''), d: moeda(r.valor) })).join('') || '<p class="dica">Nenhum recebimento.</p>'}
-<h3>Pagamentos</h3>${pag.map(p => tr({ e: esc(ex[p.executorId]?.nome || '?'), s: data(p.data) + ' · ' + cl(sm[p.servicoId]) + ' · ' + (FN[p.forma] || ''), d: moeda(p.valor) })).join('') || '<p class="dica">Nenhum pagamento.</p>'}</article>
+<h3>Pagamentos</h3>${pag.map(p => tr({ e: esc(rotExec(ex[p.executorId])), s: data(p.data) + ' · ' + cl(sm[p.servicoId]) + ' · ' + (FN[p.forma] || ''), d: moeda(p.valor) })).join('') || '<p class="dica">Nenhum pagamento.</p>'}</article>
 <div class="no-print"><button class="btn sec" data-p>Imprimir / salvar como PDF</button></div>`;
     const troca = v => { mes = v; relatorios(el); };
     el.querySelector('#mes').onchange = e => e.target.value && troca(e.target.value);

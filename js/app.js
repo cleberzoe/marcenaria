@@ -32,27 +32,42 @@ const App = (() => {
       d.onclose = () => res(d.returnValue === 's');
     });
   }
-  // campos: [{nome, rotulo, tipo: text|number|tel|date|time|textarea|select|checkbox, opcoes:[[valor,texto]], obrig}]
-  // devolve um objeto com os valores, ou null se cancelar
+  // campos: [{nome, rotulo, tipo: text|number|tel|date|time|textarea|select|checkbox|secao|atalho, opcoes:[[valor,texto]], obrig,
+  //           mostrarSe:'nomeDoCheckbox', ocultarSe:'nomeDoCheckbox', grupo:true (destaque), valor (atalho)}]
+  // devolve um objeto com os valores, null se cancelar, ou {...valores, __atalho:'x'} se tocou num atalho
   function formulario(titulo, campos, v = {}) {
     return new Promise(res => {
       const linhas = campos.map(c => {
         const val = v[c.nome] ?? c.padrao ?? '';
-        if (c.tipo === 'checkbox') return `<label class="chk"><input type="checkbox" name="${c.nome}" ${val ? 'checked' : ''}> ${esc(c.rotulo)}</label>`;
-        let ctl;
-        if (c.tipo === 'select') ctl = `<select name="${c.nome}">${c.opcoes.map(o => `<option value="${esc(o[0])}" ${String(o[0]) === String(val) ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
-        else if (c.tipo === 'textarea') ctl = `<textarea name="${c.nome}" rows="3">${esc(val)}</textarea>`;
-        else ctl = `<input name="${c.nome}" type="${c.tipo || 'text'}" value="${esc(val)}" ${c.tipo === 'number' ? 'step="any" inputmode="decimal"' : ''} ${c.obrig ? 'required' : ''}>`;
-        return `<label class="campo"><span>${esc(c.rotulo)}</span>${ctl}</label>`;
+        let h;
+        if (c.tipo === 'secao') h = `<p class="secao"><b>${esc(c.rotulo)}</b></p>`;
+        else if (c.tipo === 'atalho') h = `<button type="button" data-atalho="${esc(c.valor)}" class="btn sec">${esc(c.rotulo)}</button>`;
+        else if (c.tipo === 'checkbox') h = `<label class="chk"><input type="checkbox" name="${c.nome}" ${val ? 'checked' : ''}> ${esc(c.rotulo)}</label>`;
+        else {
+          let ctl;
+          if (c.tipo === 'select') ctl = `<select name="${c.nome}">${c.opcoes.map(o => `<option value="${esc(o[0])}" ${String(o[0]) === String(val) ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
+          else if (c.tipo === 'textarea') ctl = `<textarea name="${c.nome}" rows="3">${esc(val)}</textarea>`;
+          else ctl = `<input name="${c.nome}" type="${c.tipo || 'text'}" value="${esc(val)}" ${c.tipo === 'number' ? 'step="any" inputmode="decimal"' : ''} ${c.obrig ? 'required' : ''}>`;
+          h = `<label class="campo"><span>${esc(c.rotulo)}</span>${ctl}</label>`;
+        }
+        const se = c.mostrarSe || c.ocultarSe;
+        return se || c.grupo ? `<div class="${c.grupo ? 'grupo' : ''}" ${se ? `data-se="${se}" data-inv="${c.ocultarSe ? 1 : 0}"` : ''}>${h}</div>` : h;
       }).join('');
-      const d = dialogo(`<form method="dialog"><h2>${esc(titulo)}</h2>${linhas}<div class="acoes"><button value="n" formnovalidate class="btn sec">Cancelar</button><button value="s" class="btn">Salvar</button></div></form>`);
+      const d = dialogo(`<form method="dialog"><h2>${esc(titulo)}</h2>${linhas}<div class="acoes"><button type="button" data-x class="btn sec">Cancelar</button><button value="s" class="btn">Salvar</button></div></form>`);
+      const atualiza = () => d.querySelectorAll('[data-se]').forEach(w => { const k = d.querySelector(`[name="${w.dataset.se}"]`); w.hidden = w.dataset.inv === '1' ? k.checked : !k.checked; });
+      d.querySelectorAll('input[type=checkbox]').forEach(k => k.addEventListener('change', atualiza)); atualiza();
+      d.querySelector('[data-x]').onclick = () => d.close('n');
+      d.querySelectorAll('[data-atalho]').forEach(b => b.onclick = () => d.close('atalho:' + b.dataset.atalho));
       d.onclose = () => {
-        if (d.returnValue !== 's') return res(null);
+        const rv = d.returnValue;
+        if (rv !== 's' && !rv.startsWith('atalho:')) return res(null);
         const fd = new FormData(d.querySelector('form')), o = {};
         campos.forEach(c => {
+          if (c.tipo === 'secao' || c.tipo === 'atalho') return;
           const x = fd.get(c.nome);
-          o[c.nome] = c.tipo === 'checkbox' ? x !== null : c.tipo === 'number' ? (x === '' ? null : Number(x)) : (x || '').trim();
+          o[c.nome] = c.tipo === 'checkbox' ? x !== null : c.tipo === 'number' ? (x === '' || x === null ? null : Number(x)) : (x || '').trim();
         });
+        if (rv !== 's') o.__atalho = rv.slice(7);
         res(o);
       };
     });
@@ -63,7 +78,7 @@ const App = (() => {
   const rota = (caminho, def) => rotas[caminho] = def;
   const NAV = ['inicio', 'orcamentos', 'servicos', 'agenda'];
   const MENU = [
-    ['Cadastros', [['clientes', 'Clientes', 3], ['executores', 'Auxiliares e terceiros', 3], ['materiais', 'Materiais e cotações', 3], ['tipos', 'Tipos de serviço', 3]]],
+    ['Cadastros', [['clientes', 'Clientes', 3], ['terceirizados', 'Terceirizados', 3], ['auxiliares', 'Auxiliares', 3], ['materiais', 'Materiais e cotações', 3], ['tipos', 'Tipos de serviço', 3]]],
     ['Orçamentos', [['modelos', 'Orçamentos recorrentes', 4]]],
     ['Financeiro e relatórios', [['financeiro', 'Financeiro', 6], ['relatorios', 'Relatórios mensais', 6]]],
     ['Sistema', [['config', 'Configurações', 2]]]
@@ -100,7 +115,11 @@ const App = (() => {
     titulo: 'Início',
     render: async el => {
       const itens = (await Promise.all(provedoresLembrete.map(f => f().catch(() => [])))).flat();
-      el.innerHTML = (itens.length
+      const nomeEmp = (cfg.empresaNome || '').trim(), logo = cfg.empresaLogo;
+      const marca = nomeEmp || logo
+        ? `<div class="card marca">${logo ? `<img class="logo-emp" src="${logo}" alt="Logotipo">` : ''}<div><div class="marca-nome">${esc(nomeEmp || 'Minha marcenaria')}</div>${cfg.empresaTel ? `<div class="marca-tel">${esc(cfg.empresaTel)}</div>` : ''}</div></div>`
+        : '<a class="alerta" style="display:block;text-decoration:none" href="#/config">Cadastre o nome e o logotipo da sua empresa em Configurações → Dados da empresa.</a>';
+      el.innerHTML = marca + (itens.length
         ? itens.map(i => `<div class="alerta">${esc(i.texto)}${i.href ? ` <a href="${i.href}">${esc(i.acao || 'Abrir')}</a>` : ''}</div>`).join('')
         : `<div class="card vazio">Nenhum lembrete por enquanto.</div>`) +
         `<div class="card"><h2>Atalhos</h2><a class="btn" href="#/orcamentos">Orçamentos</a><a class="btn sec" href="#/agenda">Agenda de visitas</a></div>`;

@@ -30,7 +30,8 @@ const Orc = (() => {
       if (a.repasseTipo === 'pct') return baseA * (+a.repasseValor || 0) / 100;
       return ex.tipo === 'terceiro' ? baseA * (App.cfg.percTerceiro || 0) / 100 : 0;
     });
-    return { mo, mat, matTot, aj, total: base + aj, rep, repTotal: soma(rep) };
+    const repTerc = soma(rep.filter((_, i) => exMap[ats[i].executorId]?.tipo === 'terceiro'));
+    return { mo, mat, matTot, aj, total: base + aj, rep, repTotal: soma(rep), repTerc, repAux: soma(rep) - repTerc };
   }
   async function carregar(id) {
     const ord = (a, b) => a.id - b.id;
@@ -68,6 +69,43 @@ const Orc = (() => {
     return m.materialId = c.id;
   }
 
+  // Formulário do serviço (atividade). Só mostra os dados de repasse depois de marcar “executado por terceirizado”.
+  async function formAtividade(a, servico) {
+    const tipos = await DB.todos('tiposServico'); let ini = null;
+    for (;;) {
+      const exl = await DB.todos('executores'), exMap = Object.fromEntries(exl.map(e => [e.id, e]));
+      const eA = a ? exMap[a.executorId] : null, terc0 = eA?.tipo === 'terceiro';
+      const v = ini || { ...(a || {}), terceirizado: terc0, executorId: terc0 ? 1 : (a?.executorId || 1), terceiroId: terc0 ? a.executorId : '',
+        valorAux: !terc0 && eA?.tipo === 'auxiliar' && a.repasseTipo === 'fixo' ? a.repasseValor : null, repasseTipo: terc0 ? a.repasseTipo : 'padrao', repasseValor: terc0 ? a.repasseValor : null };
+      const aux = exl.filter(e => (e.tipo === 'dono' || e.tipo === 'auxiliar') && (e.ativo || e.id == v.executorId)).map(e => [e.id, e.nome + (e.tipo === 'auxiliar' ? ' (auxiliar)' : '')]);
+      const ter = exl.filter(e => e.tipo === 'terceiro' && (e.ativo || e.id == v.terceiroId)).sort(porNome).map(e => [e.id, e.nome]);
+      const T = { mostrarSe: 'terceirizado', grupo: true };
+      const r = await formulario(a ? 'Editar serviço' : 'Novo serviço', [
+        { nome: 'descricao', rotulo: 'Descrição do serviço', obrig: true },
+        { nome: 'tipoServicoId', rotulo: 'Tipo', tipo: 'select', opcoes: tipos.map(t => [t.id, t.nome]) },
+        { nome: 'valor', rotulo: 'Valor cobrado do cliente (mão de obra, R$)', tipo: 'number', obrig: true },
+        ...(servico ? [{ nome: 'prazo', rotulo: 'Prazo', tipo: 'date' }, { nome: 'status', rotulo: 'Situação', tipo: 'select', opcoes: [['pendente', 'Pendente'], ['andamento', 'Em andamento'], ['concluida', 'Concluída']], padrao: 'pendente' }] : []),
+        { nome: 'terceirizado', rotulo: 'Este serviço será executado por TERCEIRIZADO', tipo: 'checkbox' },
+        { nome: 'executorId', rotulo: 'Quem executa', tipo: 'select', opcoes: aux, ocultarSe: 'terceirizado' },
+        { nome: 'valorAux', rotulo: 'Valor combinado com o auxiliar (R$, opcional)', tipo: 'number', ocultarSe: 'terceirizado' },
+        { tipo: 'secao', rotulo: 'TERCEIRIZADO: dados do executor e do repasse', ...T },
+        { nome: 'terceiroId', rotulo: 'Terceirizado', tipo: 'select', opcoes: [['', '— escolha o terceirizado —'], ...ter], ...T },
+        { tipo: 'atalho', valor: 'novoTerc', rotulo: '+ Cadastrar novo terceirizado', ...T },
+        { nome: 'repasseTipo', rotulo: 'Repasse ao terceirizado', tipo: 'select', opcoes: [['padrao', 'Percentual padrão do sistema'], ['pct', 'Outro percentual (%)'], ['fixo', 'Valor fixo (R$)']], padrao: 'padrao', ...T },
+        { nome: 'repasseValor', rotulo: 'Percentual ou valor (só se não for o padrão)', tipo: 'number', ...T },
+        { nome: 'statusTerceiro', rotulo: 'Situação com o terceirizado', tipo: 'select', opcoes: Object.entries(STT).filter(([k]) => k !== 'na'), padrao: 'pendente', ...T }], v);
+      if (!r) return null;
+      if (r.__atalho) { const n = await Cad.novoTerceirizado(); delete r.__atalho; ini = { ...r, terceirizado: true, terceiroId: n ? n.id : r.terceiroId }; continue; }
+      const terc = r.terceirizado, eid = terc ? Number(r.terceiroId) : Number(r.executorId);
+      if (terc && !eid) { toast('Escolha o terceirizado ou cadastre um novo.'); ini = r; continue; }
+      const o = { ...(a || {}), descricao: r.descricao, tipoServicoId: Number(r.tipoServicoId), valor: r.valor, executorId: eid };
+      if (servico) { o.prazo = r.prazo || null; o.status = r.status; }
+      if (terc) { o.repasseTipo = r.repasseTipo; o.repasseValor = r.repasseTipo === 'padrao' ? null : r.repasseValor; o.statusTerceiro = r.statusTerceiro || 'pendente'; }
+      else { o.statusTerceiro = 'na'; const aq = exMap[eid]?.tipo === 'auxiliar' && r.valorAux > 0; o.repasseTipo = aq ? 'fixo' : 'padrao'; o.repasseValor = aq ? r.valorAux : null; }
+      return o;
+    }
+  }
+
   // ---------- lista
   let filtro = '';
   async function lista(el) {
@@ -99,13 +137,17 @@ const Orc = (() => {
     const totHtml = c => linhaT('Serviços', moeda(c.mo)) +
       (st.o.fornecedor === 'marceneiro' ? linhaT('Materiais', moeda(c.mat)) : linhaT('Materiais', 'não somados (' + FORN[st.o.fornecedor].toLowerCase() + ')')) +
       (c.aj ? linhaT(c.aj < 0 ? 'Desconto' : 'Acréscimo', moeda(c.aj)) : '') + linhaT('TOTAL', moeda(c.total), 1) +
-      (c.repTotal ? linhaT('Repasses (terceiros/auxiliares)', moeda(c.repTotal)) + linhaT('Fica com você', moeda(c.total - c.repTotal), 1) : '');
+      (c.repTerc ? linhaT('Repasse aos terceirizados', moeda(c.repTerc)) : '') + (c.repAux ? linhaT('Valor combinado com auxiliares', moeda(c.repAux)) : '') + (c.repTotal ? linhaT('Fica com você', moeda(c.total - c.repTotal), 1) : '');
     const gravar = async () => { if (await salvar(st) && !idDe()) try { history.replaceState(null, '', '#/orcamento?id=' + st.o.id); } catch (_) {} };
     const mudou = async () => { pinta(); await gravar(); };
     const pintaTot = () => { el.querySelector('#tot').innerHTML = totHtml(calcular(st.o, st.ats, st.mats, exMap)); };
 
     function pinta() {
       const y = scrollY, c = calcular(st.o, st.ats, st.mats, exMap), o = st.o;
+      const lin = (a, i) => { const t = exMap[a.executorId]?.tipo === 'terceiro'; return `<div class="linha" data-at="${i}" role="button" tabindex="0" style="cursor:pointer"><span>${t ? '<span class="tag">TERCEIRIZADO</span>' : ''}${esc(a.descricao)}<small>${esc(tNome[a.tipoServicoId] || '')} · ${t ? 'Terceirizado: ' : ''}${esc(exMap[a.executorId]?.nome || '?')}${t ? ` · repasse ${moeda(c.rep[i])} · ${STT[a.statusTerceiro]}` : (c.rep[i] ? ` · combinado ${moeda(c.rep[i])}` : '')}</small></span><b>${moeda(a.valor)}</b></div>`; };
+      const idx = st.ats.map((a, i) => [a, i]), pr = idx.filter(([a]) => exMap[a.executorId]?.tipo !== 'terceiro'), te = idx.filter(([a]) => exMap[a.executorId]?.tipo === 'terceiro');
+      const blocoAt = (pr.length ? '<h3 style="margin:6px 0">Execução própria e auxiliares</h3>' + pr.map(([a, i]) => lin(a, i)).join('') : '') +
+        (te.length ? `<div class="bloco-terc"><h3 style="margin:6px 0">Executados por TERCEIRIZADOS</h3>${te.map(([a, i]) => lin(a, i)).join('')}<div class="linha"><span>Total de repasse aos terceirizados</span><b>${moeda(c.repTerc)}</b></div></div>` : '') || '<p class="dica">Nenhum serviço adicionado.</p>';
       el.innerHTML = `${o.clienteId ? '' : '<div class="alerta">Escolha o cliente para o orçamento começar a ser salvo automaticamente.</div>'}
 <div class="card"><h2>${o.numero ? 'Orçamento ' + o.numero : 'Novo orçamento'}</h2>
   <label class="campo"><span>Cliente</span>${sel('clienteId', [['', '— escolha o cliente —'], ...clientes.map(x => [x.id, x.nome])])}</label>
@@ -113,8 +155,8 @@ const Orc = (() => {
   ${inp('descricao', 'Descrição do trabalho')}${inp('data', 'Data', 'date')}${inp('validade', 'Válido até', 'date')}
   <label class="campo"><span>Situação</span>${sel('status', Object.entries(STATUS))}</label></div>
 <div class="card"><h2>Serviços</h2>
-  ${st.ats.map((a, i) => `<div class="linha" data-at="${i}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(a.descricao)}<small>${esc(tNome[a.tipoServicoId] || '')} · ${esc(exMap[a.executorId]?.nome || '?')}${c.rep[i] ? ' · repasse ' + moeda(c.rep[i]) : ''}${a.statusTerceiro && a.statusTerceiro !== 'na' ? ' · ' + STT[a.statusTerceiro] : ''}</small></span><b>${moeda(a.valor)}</b></div>`).join('') || '<p class="dica">Nenhum serviço adicionado.</p>'}
-  <button class="btn sec" data-a="addAt">+ Adicionar serviço</button></div>
+  ${blocoAt}
+  <button class="btn sec" data-a="addAt">+ Adicionar serviço</button><a class="btn mini sec" style="margin-top:10px" href="#/terceirizados">Cadastro de terceirizados</a></div>
 <div class="card"><h2>Materiais</h2>
   <label class="campo"><span>Materiais fornecidos por</span>${sel('fornecedor', Object.entries(FORN))}</label>
   ${st.mats.map((m, i) => `<div class="linha" data-mat="${i}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(m.item)}<small>${m.qtd} ${esc(m.unidade)} × ${moeda(m.preco)}${m.precoCotado != null ? ' · cotado ' + moeda(m.precoCotado) : ''}</small></span><span style="text-align:right"><b>${moeda(m.qtd * m.preco)}</b><br><button class="btn mini sec" data-a="pq" data-i="${i}">Pesquisar preço</button></span></div>`).join('') || '<p class="dica">Nenhum material adicionado.</p>'}
@@ -134,18 +176,8 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
         if (v === 'excluir') { if (await confirmar('Excluir este serviço?', 'Excluir', true)) { st.ats.splice(i, 1); await mudou(); } return; }
         if (v !== 'editar') return;
       }
-      const exOp = exs.filter(e => e.ativo || e.id === a?.executorId).map(e => [e.id, e.nome + (e.tipo === 'terceiro' ? ' (terceiro)' : e.tipo === 'auxiliar' ? ' (auxiliar)' : '')]);
-      const r = await formulario(a ? 'Editar serviço' : 'Novo serviço', [
-        { nome: 'descricao', rotulo: 'Descrição do serviço', obrig: true },
-        { nome: 'tipoServicoId', rotulo: 'Tipo', tipo: 'select', opcoes: tipos.map(t => [t.id, t.nome]) },
-        { nome: 'executorId', rotulo: 'Quem executa', tipo: 'select', opcoes: exOp, padrao: 1 },
-        { nome: 'valor', rotulo: 'Valor da mão de obra (R$)', tipo: 'number', obrig: true },
-        { nome: 'repasseTipo', rotulo: 'Repasse ao executor', tipo: 'select', opcoes: [['padrao', 'Padrão do sistema (só terceiro)'], ['pct', 'Percentual (%)'], ['fixo', 'Valor fixo (R$)']], padrao: 'padrao' },
-        { nome: 'repasseValor', rotulo: 'Percentual ou valor do repasse', tipo: 'number' },
-        { nome: 'statusTerceiro', rotulo: 'Situação com o terceirizado (só terceiro)', tipo: 'select', opcoes: Object.entries(STT), padrao: 'na' }], a || {});
-      if (!r) return;
-      const o = { ...(a || {}), ...r }; o.tipoServicoId = Number(o.tipoServicoId); o.executorId = Number(o.executorId);
-      o.statusTerceiro = exMap[o.executorId]?.tipo === 'terceiro' ? (o.statusTerceiro === 'na' ? 'pendente' : o.statusTerceiro) : 'na';
+      const o = await formAtividade(a, false); if (!o) return;
+      exs.splice(0, exs.length, ...await DB.todos('executores')); Object.assign(exMap, Object.fromEntries(exs.map(e => [e.id, e])));
       if (a) st.ats[i] = o; else st.ats.push(o);
       await mudou();
     };
@@ -287,5 +319,5 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
   App.rota('orcamento', { titulo: 'Orçamento', nav: 'orcamentos', render: editor });
   App.rota('orcamento-doc', { titulo: 'Orçamento para o cliente', nav: 'orcamentos', render: doc });
   App.rota('modelos', { titulo: 'Orçamentos recorrentes', render: modelos });
-  return { calcular, carregar, STATUS, STT, FORN, criar, addDias, addPeriodo };
+  return { formAtividade, calcular, carregar, STATUS, STT, FORN, criar, addDias, addPeriodo };
 })();

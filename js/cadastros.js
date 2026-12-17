@@ -21,7 +21,7 @@ const Cad = (() => {
   // Lista com busca + ficha + novo/editar/excluir, para qualquer cadastro simples.
   function crud(d) {
     return async el => {
-      const itens = (await DB.todos(d.store)).sort(d.ordem || porNome);
+      const itens = (await DB.todos(d.store)).filter(d.filtro || (() => true)).sort(d.ordem || porNome);
       el.innerHTML = `<button class="btn" data-n>${d.novo}</button>${d.busca ? '<input type="search" placeholder="Buscar…" data-q style="margin-top:12px">' : ''}<div class="card" id="lst" style="margin-top:12px"></div>${d.rodape ? `<button class="btn sec" data-r>${d.rodape[0]}</button>` : ''}`;
       const pinta = () => {
         const q = (el.querySelector('[data-q]')?.value || '').toLowerCase();
@@ -105,22 +105,35 @@ const Cad = (() => {
       ? 'Este cliente já tem orçamentos, serviços ou visitas. Não dá para excluir.' : null
   });
 
-  const TIPO = { dono: 'Dono (você)', auxiliar: 'Auxiliar', terceiro: 'Terceiro' }, FORMA = { diaria: 'diária', hora: 'hora', atividade: 'atividade' };
-  const executores = crud({
-    store: 'executores', novo: 'Novo auxiliar ou terceiro', vazio: 'Nenhum auxiliar ou terceiro cadastrado.',
-    ordem: (a, b) => (['dono', 'auxiliar', 'terceiro'].indexOf(a.tipo) - ['dono', 'auxiliar', 'terceiro'].indexOf(b.tipo)) || porNome(a, b),
+  const TIPO = { dono: 'Dono (você)', auxiliar: 'Auxiliar', terceiro: 'Terceirizado' }, FORMA = { diaria: 'diária', hora: 'hora', atividade: 'atividade' };
+  const wpp = t => t ? `<a class="btn" target="_blank" rel="noopener" href="${zap(t)}">Chamar no WhatsApp</a>` : '';
+  const bloqueioExec = async e => await emUso([['atividades', 'executorId', e.id], ['orcamentoAtividades', 'executorId', e.id], ['pagamentos', 'executorId', e.id]])
+    ? 'Já há serviços ou pagamentos com ele. Em vez de excluir, edite e desmarque “Ativo”.' : null;
+  const camposTerc = [{ nome: 'nome', rotulo: 'Nome do terceirizado', obrig: true }, { nome: 'telefone', rotulo: 'Telefone / WhatsApp', tipo: 'tel' }, { nome: 'especialidade', rotulo: 'Especialidade (ex.: pintura, elétrica)' },
+    { nome: 'pix', rotulo: 'Chave Pix (opcional)' }, { nome: 'obs', rotulo: 'Observações', tipo: 'textarea' }, { nome: 'ativo', rotulo: 'Ativo', tipo: 'checkbox', padrao: true }];
+  async function novoTerceirizado() { // usado também como atalho dentro da tela de serviço
+    const r = await formulario('Novo terceirizado', camposTerc, {}); if (!r) return null;
+    const o = { ...r, tipo: 'terceiro', formaPgto: null, valorPadrao: null }; o.id = await DB.salvar('executores', o); toast('Terceirizado cadastrado.'); return o;
+  }
+  const terceirizados = crud({
+    store: 'executores', novo: 'Novo terceirizado', vazio: 'Nenhum terceirizado cadastrado. Cadastre aqui ou direto na tela do serviço.',
+    filtro: e => e.tipo === 'terceiro', busca: e => [e.nome, e.telefone, e.especialidade].join(' '),
+    linha: e => [e.nome, [e.especialidade, e.telefone].filter(Boolean).join(' · '), e.ativo ? '' : 'Inativo'], campos: camposTerc,
+    preparar: o => { o.tipo = 'terceiro'; o.formaPgto = null; o.valorPadrao = null; },
+    corpo: e => L('Especialidade', e.especialidade) + L('Telefone', e.telefone) + L('Chave Pix', e.pix) + L('Observações', e.obs) + (e.ativo ? '' : L('Situação', 'Inativo')) + wpp(e.telefone),
+    bloqueio: bloqueioExec
+  });
+  const auxiliares = crud({
+    store: 'executores', novo: 'Novo auxiliar', vazio: 'Nenhum auxiliar cadastrado.', filtro: e => e.tipo === 'dono' || e.tipo === 'auxiliar',
+    ordem: (a, b) => (a.tipo === 'dono' ? -1 : b.tipo === 'dono' ? 1 : 0) || porNome(a, b),
     busca: e => e.nome + ' ' + (e.telefone || ''), fixo: e => e.tipo === 'dono' ? 'O dono é fixo e não pode ser alterado.' : null,
-    linha: e => [e.nome, TIPO[e.tipo] + (e.tipo === 'auxiliar' ? ` · por ${FORMA[e.formaPgto] || 'atividade'}${e.valorPadrao != null ? ' · ' + moeda(e.valorPadrao) : ''}` : ''), e.ativo ? '' : 'Inativo'],
+    linha: e => [e.nome, e.tipo === 'dono' ? TIPO.dono : `Auxiliar · por ${FORMA[e.formaPgto] || 'atividade'}${e.valorPadrao != null ? ' · ' + moeda(e.valorPadrao) : ''}`, e.ativo ? '' : 'Inativo'],
     campos: [{ nome: 'nome', rotulo: 'Nome', obrig: true }, { nome: 'telefone', rotulo: 'Telefone / WhatsApp', tipo: 'tel' },
-      { nome: 'tipo', rotulo: 'Tipo', tipo: 'select', opcoes: [['auxiliar', 'Auxiliar'], ['terceiro', 'Terceiro']], padrao: 'auxiliar' },
-      { nome: 'formaPgto', rotulo: 'Forma de pagamento (só para auxiliar)', tipo: 'select', opcoes: [['diaria', 'Diária'], ['hora', 'Hora'], ['atividade', 'Por atividade']], padrao: 'diaria' },
-      { nome: 'valorPadrao', rotulo: 'Valor padrão do auxiliar (R$, opcional)', tipo: 'number' },
-      { nome: 'obs', rotulo: 'Observações', tipo: 'textarea' }, { nome: 'ativo', rotulo: 'Ativo', tipo: 'checkbox', padrao: true }],
-    preparar: o => { if (o.tipo === 'terceiro') { o.formaPgto = null; o.valorPadrao = null; } },
-    corpo: e => L('Tipo', TIPO[e.tipo]) + (e.tipo === 'auxiliar' ? L('Recebe por', FORMA[e.formaPgto]) + L('Valor padrão', e.valorPadrao != null ? moeda(e.valorPadrao) : '') : '') + L('Telefone', e.telefone) + L('Observações', e.obs) + (e.ativo ? '' : L('Situação', 'Inativo')) +
-      (e.telefone ? `<a class="btn" target="_blank" rel="noopener" href="${zap(e.telefone)}">Chamar no WhatsApp</a>` : ''),
-    bloqueio: async e => await emUso([['atividades', 'executorId', e.id], ['orcamentoAtividades', 'executorId', e.id], ['pagamentos', 'executorId', e.id]])
-      ? 'Já há atividades ou pagamentos com ele. Em vez de excluir, edite e desmarque “Ativo”.' : null
+      { nome: 'formaPgto', rotulo: 'Forma de pagamento', tipo: 'select', opcoes: [['diaria', 'Diária'], ['hora', 'Hora'], ['atividade', 'Por atividade']], padrao: 'diaria' },
+      { nome: 'valorPadrao', rotulo: 'Valor padrão (R$, opcional)', tipo: 'number' }, { nome: 'obs', rotulo: 'Observações', tipo: 'textarea' }, { nome: 'ativo', rotulo: 'Ativo', tipo: 'checkbox', padrao: true }],
+    preparar: o => { o.tipo = 'auxiliar'; },
+    corpo: e => L('Recebe por', FORMA[e.formaPgto]) + L('Valor padrão', e.valorPadrao != null ? moeda(e.valorPadrao) : '') + L('Telefone', e.telefone) + L('Observações', e.obs) + (e.ativo ? '' : L('Situação', 'Inativo')) + wpp(e.telefone),
+    bloqueio: bloqueioExec
   });
 
   const materiais = crud({
@@ -155,8 +168,9 @@ const Cad = (() => {
   });
 
   App.rota('clientes', { titulo: 'Clientes', render: clientes });
-  App.rota('executores', { titulo: 'Auxiliares e terceiros', render: executores });
+  App.rota('terceirizados', { titulo: 'Terceirizados', render: terceirizados });
+  App.rota('auxiliares', { titulo: 'Auxiliares', render: auxiliares });
   App.rota('materiais', { titulo: 'Materiais e cotações', render: materiais });
   App.rota('tipos', { titulo: 'Tipos de serviço', render: tipos });
-  return { ficha, pesquisarPreco, novaCotacao, recalcular, unidades, zap, mapa };
+  return { ficha, novoTerceirizado, pesquisarPreco, novaCotacao, recalcular, unidades, zap, mapa };
 })();
