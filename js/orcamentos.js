@@ -100,7 +100,7 @@ const Orc = (() => {
       (st.o.fornecedor === 'marceneiro' ? linhaT('Materiais', moeda(c.mat)) : linhaT('Materiais', 'não somados (' + FORN[st.o.fornecedor].toLowerCase() + ')')) +
       (c.aj ? linhaT(c.aj < 0 ? 'Desconto' : 'Acréscimo', moeda(c.aj)) : '') + linhaT('TOTAL', moeda(c.total), 1) +
       (c.repTotal ? linhaT('Repasses (terceiros/auxiliares)', moeda(c.repTotal)) + linhaT('Fica com você', moeda(c.total - c.repTotal), 1) : '');
-    const gravar = async () => { if (await salvar(st) && !idDe()) history.replaceState(null, '', '#/orcamento?id=' + st.o.id); };
+    const gravar = async () => { if (await salvar(st) && !idDe()) try { history.replaceState(null, '', '#/orcamento?id=' + st.o.id); } catch (_) {} };
     const mudou = async () => { pinta(); await gravar(); };
     const pintaTot = () => { el.querySelector('#tot').innerHTML = totHtml(calcular(st.o, st.ats, st.mats, exMap)); };
 
@@ -123,7 +123,7 @@ const Orc = (() => {
 <div class="card" id="tot">${totHtml(c)}</div>
 <div class="card"><h2>Condições</h2>${inp('garantiaDias', 'Garantia (dias após a conclusão)', 'number')}${ta('condicoes', 'Condições de pagamento')}${ta('obs', 'Observações')}</div>
 <button class="btn" data-a="salvar">Salvar orçamento</button>
-${o.id ? `<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Ver orçamento para o cliente</a><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button><button class="btn perigo" data-a="del">Excluir orçamento</button>` : ''}`;
+${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Ver orçamento para o cliente</a><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button><button class="btn perigo" data-a="del">Excluir orçamento</button>` : ''}`;
       scrollTo(0, y);
     }
 
@@ -182,6 +182,9 @@ ${o.id ? `<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Ver orçamento pa
       st.o[k] = NUM.includes(k) ? (t.value === '' ? null : Number(t.value)) : t.value;
       if (k === 'fornecedor' || k === 'clienteId') pinta(); else pintaTot();
       await gravar();
+      if (k === 'status' && t.value === 'aprovado' && !st.o.servicoId && st.o.id && await confirmar('Criar o serviço a partir deste orçamento aprovado?', 'Criar serviço')) {
+        const sid = await Srv.criarDeOrcamento(st); await gravar(); location.hash = '#/servico?id=' + sid;
+      }
     };
     el.onclick = async e => {
       const b = e.target.closest('[data-a]');

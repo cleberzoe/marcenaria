@@ -77,7 +77,7 @@ const App = (() => {
     $('#titulo').textContent = r.titulo;
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.r === (NAV.includes(ativa) ? ativa : 'mais')));
     const el = $('#tela'); el.innerHTML = '';
-    await r.render(el);
+    try { await r.render(el); } catch (e) { el.innerHTML = `<div class="alerta">Não foi possível abrir esta tela: ${esc(e.message || e)}</div>`; console.error(e); }
     window.scrollTo(0, 0);
   }
 
@@ -99,7 +99,7 @@ const App = (() => {
   rota('inicio', {
     titulo: 'Início',
     render: async el => {
-      const itens = (await Promise.all(provedoresLembrete.map(f => f()))).flat();
+      const itens = (await Promise.all(provedoresLembrete.map(f => f().catch(() => [])))).flat();
       el.innerHTML = (itens.length
         ? itens.map(i => `<div class="alerta">${esc(i.texto)}${i.href ? ` <a href="${i.href}">${esc(i.acao || 'Abrir')}</a>` : ''}</div>`).join('')
         : `<div class="card vazio">Nenhum lembrete por enquanto.</div>`) +

@@ -1,0 +1,187 @@
+// Etapa 5a: serviços, atividades, garantia e ordens de serviço (interna e do terceirizado).
+const Srv = (() => {
+  const { esc, moeda, data, toast, confirmar, formulario, hoje } = App;
+  const ST = { andamento: 'Em andamento', concluido: 'Concluído', cancelado: 'Cancelado' };
+  const STA = { pendente: 'Pendente', andamento: 'Em andamento', concluida: 'Concluída' };
+  const param = k => new URLSearchParams(location.hash.split('?')[1] || '').get(k);
+  const porNome = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR');
+  const rotulo = s => s.numero || 'S' + s.id;
+  const soma = a => a.reduce((x, y) => x + y, 0);
+  const repasseCalc = (a, ex) => {
+    if (!ex || ex.tipo === 'dono') return 0; const v = +a.valor || 0;
+    if (a.repasseTipo === 'fixo') return +a.repasseValor || 0;
+    if (a.repasseTipo === 'pct') return v * (+a.repasseValor || 0) / 100;
+    return ex.tipo === 'terceiro' ? v * (App.cfg.percTerceiro || 0) / 100 : 0;
+  };
+
+  // Chamado pelo orçamento ao ser aprovado: copia atividades e materiais para um serviço.
+  async function criarDeOrcamento(st) {
+    const o = st.o, exs = Object.fromEntries((await DB.todos('executores')).map(e => [e.id, e])), c = Orc.calcular(o, st.ats, st.mats, exs);
+    const sid = await DB.salvar('servicos', { orcamentoId: o.id, numero: o.numero, clienteId: o.clienteId, descricao: o.descricao, obs: o.obs, status: 'andamento', dataInicio: hoje(),
+      dataConclusao: null, garantiaDias: o.garantiaDias, garantiaAte: null, valorTotal: c.total, fornecedor: o.fornecedor,
+      materiais: st.mats.map(m => ({ item: m.item, qtd: m.qtd, unidade: m.unidade, preco: m.preco })) });
+    for (const [i, a] of st.ats.entries())
+      await DB.salvar('atividades', { servicoId: sid, descricao: a.descricao, tipoServicoId: a.tipoServicoId, executorId: a.executorId, valor: a.valor, repasseTipo: a.repasseTipo, repasseValor: a.repasseValor,
+        repasse: c.rep[i], prazo: null, status: 'pendente', statusTerceiro: a.statusTerceiro || 'na' });
+    o.servicoId = sid; o.status = 'aprovado'; await DB.salvar('orcamentos', o);
+    return sid;
+  }
+
+  // ---------- lista
+  let filtro = 'andamento';
+  async function lista(el) {
+    const [ss, cs, ats] = await Promise.all(['servicos', 'clientes', 'atividades'].map(s => DB.todos(s))), nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
+    const l = ss.filter(s => !filtro || s.status === filtro).sort((a, b) => b.id - a.id);
+    el.innerHTML = `<button class="btn" data-n>Novo serviço avulso</button>
+      <select id="fil" style="margin-top:12px"><option value="">Todos</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <div class="card" style="margin-top:12px">${l.map(s => { const a = ats.filter(x => x.servicoId === s.id);
+        return `<a class="linha" href="#/servico?id=${s.id}"><span>${esc(rotulo(s))} · ${esc(nome[s.clienteId] || '?')}<small>${esc(s.descricao || '')} · ${ST[s.status]} · ${a.filter(x => x.status === 'concluida').length}/${a.length} atividades</small></span><b>${moeda(s.valorTotal)}</b></a>`; }).join('')
+        || `<div class="vazio">${ss.length ? 'Nenhum serviço nesta situação.' : 'Nenhum serviço ainda. Aprove um orçamento ou toque em “Novo serviço avulso”.'}</div>`}</div>`;
+    el.querySelector('#fil').onchange = e => { filtro = e.target.value; lista(el); };
+    el.querySelector('[data-n]').onclick = async () => {
+      if (!cs.length) return toast('Cadastre um cliente primeiro.');
+      const r = await formulario('Novo serviço avulso', [{ nome: 'clienteId', rotulo: 'Cliente', tipo: 'select', opcoes: cs.sort(porNome).map(c => [c.id, c.nome]) }, { nome: 'descricao', rotulo: 'Descrição', obrig: true },
+        { nome: 'valorTotal', rotulo: 'Valor total cobrado (R$)', tipo: 'number', obrig: true }, { nome: 'dataInicio', rotulo: 'Início', tipo: 'date', padrao: hoje() }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number', padrao: App.cfg.garantiaDias }]);
+      if (r) location.hash = '#/servico?id=' + await DB.salvar('servicos', { ...r, clienteId: +r.clienteId, status: 'andamento', materiais: [], fornecedor: 'na', dataConclusao: null, garantiaAte: null });
+    };
+  }
+
+  // ---------- detalhe
+  async function detalhe(el) {
+    const id = +param('id'), s = await DB.obter('servicos', id); if (!s) return el.innerHTML = '<div class="alerta">Serviço não encontrado.</div>';
+    const [cl, ats, exl, tipos] = await Promise.all([DB.obter('clientes', s.clienteId), DB.porIndice('atividades', 'servicoId', id), DB.todos('executores'), DB.todos('tiposServico')]);
+    ats.sort((a, b) => a.id - b.id);
+    const ex = Object.fromEntries(exl.map(e => [e.id, e])), tn = Object.fromEntries(tipos.map(t => [t.id, t.nome])), c = cl || {};
+    const terceiros = [...new Set(ats.filter(a => ex[a.executorId]?.tipo === 'terceiro').map(a => a.executorId))];
+    const dif = Math.abs(soma(ats.map(a => +a.valor || 0)) - (s.valorTotal || 0)) > 0.005;
+    const L = (r, v) => v ? `<div class="linha"><span>${r}</span><b>${v}</b></div>` : '';
+    el.innerHTML = `<div class="card"><h2>${esc(rotulo(s))} · ${esc(s.descricao || '')}</h2>
+  ${L('Cliente', esc(c.nome || ''))}${L('Situação', ST[s.status])}${L('Início', data(s.dataInicio))}${L('Conclusão', data(s.dataConclusao))}${L('Garantia até', data(s.garantiaAte))}${L('Valor total', moeda(s.valorTotal))}
+  ${dif ? `<p class="dica">As atividades somam ${moeda(soma(ats.map(a => +a.valor || 0)))}, diferente do valor total.</p>` : ''}</div>
+<div class="card"><h2>Atividades</h2>${ats.map(a => `<div class="linha" data-at="${a.id}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(a.descricao)}<small>${esc(tn[a.tipoServicoId] || '')} · ${esc(ex[a.executorId]?.nome || '?')} · ${moeda(a.valor)}${a.repasse ? ' · repasse ' + moeda(a.repasse) : ''}${a.prazo ? ' · prazo ' + data(a.prazo) : ''}</small></span><b>${STA[a.status]}</b></div>`).join('') || '<p class="dica">Nenhuma atividade.</p>'}
+  <button class="btn sec" data-a="addAt">+ Adicionar atividade</button></div>
+${(s.materiais || []).length ? `<div class="card"><h2>Materiais</h2>${s.materiais.map(m => `<div class="linha"><span>${esc(m.item)}</span><span>${m.qtd} ${esc(m.unidade)}</span></div>`).join('')}<p class="dica">Fornecidos por: ${esc(Orc.FORN[s.fornecedor] || '')}</p></div>` : ''}
+<div class="card"><h2>Documentos e agenda</h2><a class="btn" href="#/fin-servico?id=${id}">Financeiro do serviço</a><a class="btn sec" href="#/os-interna?id=${id}">Ordem de serviço interna</a>
+  ${terceiros.map(t => `<a class="btn sec" href="#/os-terceiro?s=${id}&e=${t}">OS do terceirizado: ${esc(ex[t].nome)}</a>`).join('')}
+  <button class="btn sec" data-a="visita">Agendar visita</button></div>
+${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir serviço</button><button class="btn sec" data-a="cancelar">Cancelar serviço</button>' : '<button class="btn sec" data-a="reabrir">Reabrir serviço</button>'}
+<button class="btn sec" data-a="editar">Editar dados</button><button class="btn perigo" data-a="excluir">Excluir serviço</button>`;
+
+    const form = async (a) => {
+      const exOp = exl.filter(e => e.ativo || e.id === a?.executorId).map(e => [e.id, e.nome + (e.tipo === 'terceiro' ? ' (terceiro)' : e.tipo === 'auxiliar' ? ' (auxiliar)' : '')]);
+      const r = await formulario(a ? 'Editar atividade' : 'Nova atividade', [
+        { nome: 'descricao', rotulo: 'Descrição', obrig: true }, { nome: 'tipoServicoId', rotulo: 'Tipo', tipo: 'select', opcoes: tipos.map(t => [t.id, t.nome]) },
+        { nome: 'executorId', rotulo: 'Quem executa', tipo: 'select', opcoes: exOp, padrao: 1 }, { nome: 'valor', rotulo: 'Valor da mão de obra (R$)', tipo: 'number', obrig: true },
+        { nome: 'repasseTipo', rotulo: 'Repasse ao executor', tipo: 'select', opcoes: [['padrao', 'Padrão do sistema (só terceiro)'], ['pct', 'Percentual (%)'], ['fixo', 'Valor fixo (R$)']], padrao: 'padrao' },
+        { nome: 'repasseValor', rotulo: 'Percentual ou valor do repasse', tipo: 'number' }, { nome: 'prazo', rotulo: 'Prazo', tipo: 'date' },
+        { nome: 'status', rotulo: 'Situação', tipo: 'select', opcoes: Object.entries(STA), padrao: 'pendente' },
+        { nome: 'statusTerceiro', rotulo: 'Situação com o terceirizado (só terceiro)', tipo: 'select', opcoes: Object.entries(Orc.STT), padrao: 'na' }], a || {});
+      if (!r) return;
+      const o = { servicoId: id, ...(a || {}), ...r, tipoServicoId: +r.tipoServicoId, executorId: +r.executorId }, e = ex[o.executorId];
+      if (!a || ['valor', 'repasseTipo', 'repasseValor', 'executorId'].some(k => o[k] !== a[k])) o.repasse = repasseCalc(o, e);
+      o.statusTerceiro = e?.tipo === 'terceiro' ? (o.statusTerceiro === 'na' ? 'pendente' : o.statusTerceiro) : 'na';
+      await DB.salvar('atividades', o);
+    };
+    el.onclick = async e => {
+      const row = e.target.closest('[data-at]'), b = e.target.closest('[data-a]');
+      if (row) {
+        const a = ats.find(x => x.id == row.dataset.at);
+        const v = await Cad.ficha(a.descricao, `<p>${esc(ex[a.executorId]?.nome || '')} · ${moeda(a.valor)}</p>`, [
+          ...(a.status === 'pendente' ? [['andamento', 'Iniciar atividade', '']] : []), ...(a.status !== 'concluida' ? [['concluida', 'Marcar como concluída', a.status === 'pendente' ? 'sec' : '']] : [['pendente', 'Reabrir atividade', '']]),
+          ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']]);
+        if (['pendente', 'andamento', 'concluida'].includes(v)) { a.status = v; await DB.salvar('atividades', a); }
+        else if (v === 'editar') await form(a);
+        else if (v === 'excluir' && await confirmar('Excluir esta atividade?', 'Excluir', true)) await DB.excluir('atividades', a.id);
+        else return;
+        return App.ir();
+      }
+      if (!b) return; const a = b.dataset.a;
+      if (a === 'addAt') { await form(null); App.ir(); }
+      else if (a === 'visita') { if (await Agenda.nova({ clienteId: s.clienteId, servicoId: id })) toast('Visita agendada.'); }
+      else if (a === 'concluir') {
+        const r = await formulario('Concluir serviço', [{ nome: 'dataConclusao', rotulo: 'Data de conclusão', tipo: 'date', padrao: hoje(), obrig: true }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number', padrao: s.garantiaDias ?? App.cfg.garantiaDias ?? 0 }]);
+        if (!r) return; Object.assign(s, r, { status: 'concluido', garantiaAte: r.garantiaDias ? Orc.addDias(r.dataConclusao, r.garantiaDias) : null });
+        for (const x of ats) if (x.status !== 'concluida') { x.status = 'concluida'; await DB.salvar('atividades', x); }
+        await DB.salvar('servicos', s); toast('Serviço concluído.'); App.ir();
+      }
+      else if (a === 'cancelar' && await confirmar('Cancelar este serviço?', 'Cancelar serviço', true)) { s.status = 'cancelado'; s.dataCancelamento = hoje(); await DB.salvar('servicos', s); App.ir(); }
+      else if (a === 'reabrir') { Object.assign(s, { status: 'andamento', dataConclusao: null, garantiaAte: null, dataCancelamento: null }); await DB.salvar('servicos', s); App.ir(); }
+      else if (a === 'editar') {
+        const r = await formulario('Editar serviço', [{ nome: 'descricao', rotulo: 'Descrição', obrig: true }, { nome: 'valorTotal', rotulo: 'Valor total (R$)', tipo: 'number', obrig: true }, { nome: 'dataInicio', rotulo: 'Início', tipo: 'date' }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number' }], s);
+        if (r) { Object.assign(s, r); if (s.dataConclusao && s.garantiaDias) s.garantiaAte = Orc.addDias(s.dataConclusao, s.garantiaDias); await DB.salvar('servicos', s); App.ir(); }
+      }
+      else if (a === 'excluir') {
+        const usado = (await Promise.all(['recebimentos', 'pagamentos'].map(t => DB.porIndice(t, 'servicoId', id)))).some(l => l.length);
+        if (usado) return toast('Há recebimentos ou pagamentos neste serviço. Não dá para excluir.');
+        if (!await confirmar('Excluir este serviço e suas atividades?', 'Excluir', true)) return;
+        for (const x of ats) await DB.excluir('atividades', x.id);
+        for (const v of await DB.todos('visitas')) if (v.servicoId === id) { v.servicoId = null; await DB.salvar('visitas', v); }
+        if (s.orcamentoId) { const o = await DB.obter('orcamentos', s.orcamentoId); if (o) { o.servicoId = null; await DB.salvar('orcamentos', o); } }
+        await DB.excluir('servicos', id); location.hash = '#/servicos';
+      }
+    };
+  }
+
+  // ---------- documentos
+  const cab = e => `<div style="display:flex;gap:12px;align-items:center">${e.empresaLogo ? `<img src="${e.empresaLogo}" alt="" style="max-height:64px;max-width:120px">` : ''}<div><b style="font-size:1.15rem">${esc(e.empresaNome || '')}</b><br>${esc(e.empresaTel || '')}</div></div>`;
+  const tab = (cab, linhas) => `<table><tr>${cab.map((h, i) => `<th class="${i > 1 ? 'd' : ''}">${h}</th>`).join('')}</tr>${linhas.map(l => `<tr>${l.map((x, i) => `<td class="${i > 1 ? 'd' : ''}">${x}</td>`).join('')}</tr>`).join('')}</table>`;
+  const assin = (a, b) => `<div style="display:flex;gap:24px;margin-top:40px"><div style="flex:1;border-top:1px solid #111;text-align:center;padding-top:4px">${a}</div><div style="flex:1;border-top:1px solid #111;text-align:center;padding-top:4px">${b}</div></div>`;
+  async function base() {
+    const id = +(param('id') || param('s')), s = await DB.obter('servicos', id); if (!s) return null;
+    const [cl, ats, exl, tipos] = await Promise.all([DB.obter('clientes', s.clienteId), DB.porIndice('atividades', 'servicoId', id), DB.todos('executores'), DB.todos('tiposServico')]);
+    return { s, c: cl || {}, ats: ats.sort((a, b) => a.id - b.id), ex: Object.fromEntries(exl.map(e => [e.id, e])), tn: Object.fromEntries(tipos.map(t => [t.id, t.nome])) };
+  }
+  const barra = (id, extra = '') => `<div class="no-print"><a class="btn sec" href="#/servico?id=${id}">← Voltar ao serviço</a></div>`;
+  const rodape = (extra = '') => `<div class="no-print">${extra}<button class="btn sec" data-p>Imprimir / salvar como PDF</button></div>`;
+
+  async function osInterna(el) {
+    const d = await base(); if (!d) return el.innerHTML = '<div class="alerta">Serviço não encontrado.</div>';
+    const { s, c, ats, ex, tn } = d, e = App.cfg, mats = s.materiais || [];
+    el.innerHTML = `${barra(s.id)}<article class="doc" style="margin-top:12px">${cab(e)}
+  <h2 style="margin-top:16px">Ordem de serviço interna nº ${esc(rotulo(s))}</h2>
+  <p><b>Cliente:</b> ${esc(c.nome || '')}${c.telefone ? ' · ' + esc(c.telefone) : ''}${c.endereco ? '<br>' + esc(c.endereco).replace(/\n/g, '<br>') : ''}</p>
+  <p><b>Serviço:</b> ${esc(s.descricao || '')}<br>Início: ${data(s.dataInicio)} · Situação: ${ST[s.status]}</p>
+  <h3>Atividades</h3>${tab(['Atividade', 'Executor', 'Prazo', 'Valor', 'Repasse'], ats.map(a => [esc(a.descricao) + `<br><small>${esc(tn[a.tipoServicoId] || '')}</small>`, esc(ex[a.executorId]?.nome || ''), data(a.prazo) || '-', moeda(a.valor), a.repasse ? moeda(a.repasse) : '-']))}
+  ${mats.length ? `<h3>Materiais (fornecidos por: ${esc(Orc.FORN[s.fornecedor] || '')})</h3>${tab(['Item', 'Qtd', 'Unit.', 'Total'], mats.map(m => [esc(m.item), `${m.qtd} ${esc(m.unidade)}`, moeda(m.preco), moeda(m.qtd * m.preco)]))}` : ''}
+  <p class="d" style="font-size:1.15rem"><b>Valor total: ${moeda(s.valorTotal)}</b></p>${s.obs ? `<p><b>Obs.:</b> ${esc(s.obs)}</p>` : ''}
+  ${assin('Responsável', 'Cliente')}</article>${rodape()}`;
+    el.querySelector('[data-p]').onclick = () => print();
+  }
+
+  // OS do terceirizado: nunca mostra o valor cobrado do cliente, só o valor dele.
+  async function osTerceiro(el) {
+    const d = await base(), eid = +param('e'); if (!d) return el.innerHTML = '<div class="alerta">Serviço não encontrado.</div>';
+    const { s, c, ex, tn } = d, ats = d.ats.filter(a => a.executorId === eid), t = ex[eid] || {}, e = App.cfg, mats = s.materiais || [];
+    const total = soma(ats.map(a => +a.repasse || 0)), forn = Orc.FORN[s.fornecedor] || '';
+    const txt = [`*Ordem de serviço ${rotulo(s)}*${e.empresaNome ? ' - ' + e.empresaNome : ''}`, `Para: ${t.nome}`, `Cliente: ${c.nome || ''}`, c.endereco ? 'Endereço: ' + c.endereco : '', e.mostrarTelOS && c.telefone ? 'Telefone do cliente: ' + c.telefone : '',
+      s.descricao || '', '', '*Atividades*', ...ats.map(a => `• ${a.descricao}${a.prazo ? ' (prazo ' + data(a.prazo) + ')' : ''}: ${moeda(a.repasse)}`), `*Total a receber: ${moeda(total)}*`].filter(x => x !== '' || true).join('\n');
+    el.innerHTML = `${barra(s.id)}<article class="doc" style="margin-top:12px">${cab(e)}
+  <h2 style="margin-top:16px">Ordem de serviço nº ${esc(rotulo(s))} — terceirizado</h2>
+  <p><b>Executor:</b> ${esc(t.nome || '')}${t.telefone ? ' · ' + esc(t.telefone) : ''}</p>
+  <p><b>Cliente:</b> ${esc(c.nome || '')}${e.mostrarTelOS && c.telefone ? ' · ' + esc(c.telefone) : ''}${c.endereco ? '<br>' + esc(c.endereco).replace(/\n/g, '<br>') : ''}</p>
+  <p><b>Serviço:</b> ${esc(s.descricao || '')}</p>
+  <h3>Atividades</h3>${tab(['Atividade', 'Prazo', 'Valor a receber'], ats.map(a => [esc(a.descricao), data(a.prazo) || '-', moeda(a.repasse)]))}
+  <p class="d" style="font-size:1.15rem"><b>Total a receber: ${moeda(total)}</b></p>
+  ${mats.length ? `<h3>Materiais (fornecidos por: ${esc(forn)})</h3><p>${mats.map(m => `${esc(m.item)} — ${m.qtd} ${esc(m.unidade)}`).join('<br>')}</p>` : ''}
+  ${assin('Marcenaria', esc(t.nome || 'Terceirizado'))}</article>
+${rodape(`<a class="btn" data-w target="_blank" rel="noopener" href="${esc((t.telefone ? Cad.zap(t.telefone) : 'https://wa.me/') + '?text=' + encodeURIComponent(txt))}">Enviar pelo WhatsApp</a>`)}`;
+    const enviado = async () => { let n = 0; for (const a of ats) if (a.statusTerceiro === 'pendente') { a.statusTerceiro = 'enviado'; await DB.salvar('atividades', a); n++; } if (n) toast('Marcado como “Enviado ao terceirizado”.'); };
+    el.querySelector('[data-w]').onclick = enviado; el.querySelector('[data-p]').onclick = () => { print(); enviado(); };
+  }
+
+  // ---------- lembretes: garantias que vencem e atividades com prazo
+  App.provedoresLembrete.push(async () => {
+    const out = [], h = hoje(), nome = Object.fromEntries((await DB.todos('clientes')).map(c => [c.id, c.nome])), ss = await DB.todos('servicos'), mapa = Object.fromEntries(ss.map(s => [s.id, s]));
+    for (const s of ss) if (s.status === 'concluido' && s.garantiaAte && s.garantiaAte >= h && s.garantiaAte <= Orc.addDias(h, 15))
+      out.push({ texto: `A garantia do serviço ${rotulo(s)} (${nome[s.clienteId] || ''}) termina em ${data(s.garantiaAte)}.`, href: '#/servico?id=' + s.id, acao: 'Abrir' });
+    for (const a of await DB.todos('atividades')) { const s = mapa[a.servicoId];
+      if (s && s.status === 'andamento' && a.status !== 'concluida' && a.prazo && a.prazo <= Orc.addDias(h, 1))
+        out.push({ texto: `${a.prazo < h ? 'Prazo vencido' : 'Prazo próximo'} (${data(a.prazo)}): ${a.descricao} — ${nome[s.clienteId] || ''}.`, href: '#/servico?id=' + s.id, acao: 'Abrir' }); }
+    return out;
+  });
+  App.rota('servicos', { titulo: 'Serviços', render: lista });
+  App.rota('servico', { titulo: 'Serviço', nav: 'servicos', render: detalhe });
+  App.rota('os-interna', { titulo: 'OS interna', nav: 'servicos', render: osInterna });
+  App.rota('os-terceiro', { titulo: 'OS do terceirizado', nav: 'servicos', render: osTerceiro });
+  return { criarDeOrcamento, rotulo };
+})();
