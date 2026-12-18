@@ -47,7 +47,7 @@ const Fin = (() => {
   async function servico(el) {
     const id = +param('id'), s = await DB.obter('servicos', id); if (!s) return el.innerHTML = '<div class="alerta">Serviço não encontrado.</div>';
     const [rs, ats, ps, exl, cl] = await Promise.all([DB.porIndice('recebimentos', 'servicoId', id), DB.porIndice('atividades', 'servicoId', id), DB.porIndice('pagamentos', 'servicoId', id), DB.todos('executores'), DB.obter('clientes', s.clienteId)]);
-    const ex = mapa(exl), c = calc(s, rs, ats, ps, ex), h = hoje();
+    const ex = mapa(exl), c = calc(s, rs, ats, ps, ex), h = hoje(), qd = await Desp.quadroServico(s, ats, ex);
     rs.sort((a, b) => (a.vencimento || a.dataRecebida || '').localeCompare(b.vencimento || b.dataRecebida || ''));
     const rotSaldo = x => x.devido > 0.005 ? (x.saldo < -0.005 ? 'Pago a mais ' + moeda(-x.saldo) : moeda(x.saldo)) : 'Pago ' + moeda(x.pago);
     const cartaoEx = (tipo, titulo, vazio, cls) => { const l = Object.entries(c.porEx).filter(([eid]) => ex[eid]?.tipo === tipo);
@@ -56,7 +56,8 @@ const Fin = (() => {
 <div class="card" style="margin-top:12px"><h2>Recebimentos</h2>${L('Valor do serviço', moeda(s.valorTotal))}${s.pagForma ? L('Forma combinada', esc(Orc.pagTexto(s, s.valorTotal))) : ''}${L('Já recebido', moeda(c.recebido))}${c.previsto ? L('Previsto (a vencer)', moeda(c.previsto)) : ''}${L('Saldo a receber', moeda(c.saldo), 1)}
   ${rs.map(r => `<div class="linha" data-rec="${r.id}" role="button" tabindex="0" style="cursor:pointer"><span>${moeda(r.valor)}<small>${r.status === 'recebido' ? 'Recebido em ' + data(r.dataRecebida) : 'Vence em ' + data(r.vencimento)} · ${rotForma(r)}</small></span><b>${r.status === 'recebido' ? 'Recebido' : r.vencimento < h ? 'Vencido' : 'Previsto'}</b></div>`).join('')}
   <button class="btn" data-a="novo">+ Registrar recebimento</button><button class="btn sec" data-a="parcelas">Gerar parcelas previstas</button></div>
-${cartaoEx('terceiro', 'Repasses a TERCEIRIZADOS', 'Nenhum terceirizado neste serviço.', 'bloco-terc')}${cartaoEx('auxiliar', 'Pagamentos a auxiliares', 'Nenhum auxiliar neste serviço.')}`;
+${cartaoEx('terceiro', 'Repasses a TERCEIRIZADOS', 'Nenhum terceirizado neste serviço.', 'bloco-terc')}${cartaoEx('auxiliar', 'Pagamentos a auxiliares', 'Nenhum auxiliar neste serviço.')}
+${qd.html}`;
 
     const formaPad = padroesPag(s).forma || 'pix';
     const gravaRec = async (base, titulo, fixo) => {
@@ -70,6 +71,7 @@ ${cartaoEx('terceiro', 'Repasses a TERCEIRIZADOS', 'Nenhum terceirizado neste se
       if (r) await DB.salvar('pagamentos', { ...r, servicoId: id, executorId: +eid });
     };
     el.onclick = async e => {
+      const rd = await qd.clique(e); if (rd !== null) { if (rd) App.ir(); return; }
       const b = e.target.closest('[data-a]'), rr = e.target.closest('[data-rec]'), re = e.target.closest('[data-ex]');
       if (b?.dataset.a === 'novo') { if (await gravaRec(null, 'Novo recebimento')) App.ir(); }
       else if (b?.dataset.a === 'parcelas') {
@@ -122,7 +124,7 @@ ${[['terceiro', 'Repasses a TERCEIRIZADOS'], ['auxiliar', 'Pagamentos a auxiliar
   // ---------- relatórios mensais
   let mes = hoje().slice(0, 7);
   async function relatorios(el) {
-    const { ss, rs, ps, ats, ex, cm, om } = await tudo(), sm = mapa(ss), [ano, m] = mes.split('-').map(Number), ini = mes + '-01', fim = mes + '-' + String(new Date(ano, m, 0).getDate()).padStart(2, '0');
+    const { ss, rs, ps, ats, ex, cm, om } = await tudo(), dsp = await DB.todos('despesas'), sm = mapa(ss), [ano, m] = mes.split('-').map(Number), ini = mes + '-01', fim = mes + '-' + String(new Date(ano, m, 0).getDate()).padStart(2, '0');
     const noMes = d => !!d && d.slice(0, 7) === mes, e = App.cfg;
     const fimDe = s => s.status === 'concluido' ? s.dataConclusao : s.status === 'cancelado' ? (s.dataCancelamento || s.dataInicio) : null;
     const lista = ss.filter(s => (s.dataInicio || '') <= fim && (!fimDe(s) || fimDe(s) >= ini));
@@ -139,6 +141,15 @@ ${[['terceiro', 'Repasses a TERCEIRIZADOS'], ['auxiliar', 'Pagamentos a auxiliar
     atsMes.forEach(a => { const o = porEx[a.executorId] = porEx[a.executorId] || { n: 0, v: 0, r: 0 }; o.n++; o.v += +a.valor || 0; o.r += +a.repasse || 0; });
     pag.forEach(p => pagoEx[p.executorId] = (pagoEx[p.executorId] || 0) + (+p.valor || 0));
     const secaoExec = `<h3>Quem executou os serviços</h3>${Object.entries(porEx).map(([id, o]) => tr({ e: esc(rotExec(ex[id])), s: `${o.n} atividade(s) · valor das atividades ${moeda(o.v)}${ex[id]?.tipo !== 'dono' ? ' · repasse previsto ' + moeda(o.r) : ''}`, d: pagoEx[id] ? 'Pago ' + moeda(pagoEx[id]) : '' })).join('') || '<p class="dica">Nenhuma atividade.</p>'}`;
+    const dm = dsp.filter(d => noMes(d.data)).sort((a, b) => a.data.localeCompare(b.data)), tot = l => soma(l.map(x => +x.valor || 0));
+    const dGer = dm.filter(d => !d.servicoId), dSrv = dm.filter(d => d.servicoId), totRec = tot(rec), totPag = tot(pag), lucroMes = arred(totRec - totPag - tot(dm));
+    const custoConc = conc.map(s => ({ s, c: Desp.custo(s, atsDe(s), dsp.filter(d => d.servicoId === s.id), ex) }));
+    const secaoLucro = `<h3>Lucro real do mês</h3>${L('Recebido no mês', moeda(totRec))}${L('(−) Pago a terceiros e auxiliares', moeda(totPag))}${L('(−) Despesas dos serviços', moeda(tot(dSrv)))}${L('(−) Despesas gerais da oficina', moeda(tot(dGer)))}${L('Lucro real do mês', moeda(lucroMes), 1)}
+<p class="dica">Conta o dinheiro que entrou e saiu no mês (data do recebimento, do pagamento e da despesa).</p>
+${dm.length ? `<h3>Despesas por categoria</h3>${Desp.porCategoria(dm).map(([n, v]) => L(esc(n), moeda(v))).join('')}<h3>Despesas do mês</h3>${dm.map(d => tr({ e: esc(d.descricao), s: data(d.data) + ' · ' + esc(Desp.CN[d.categoria] || '') + ' · ' + (d.servicoId ? cl(sm[d.servicoId]) : 'Geral da oficina'), d: moeda(d.valor) })).join('')}` : ''}
+<h3>Lucro dos serviços concluídos no mês</h3>${custoConc.map(({ s, c }) => tr({ e: cl(s), s: `Valor ${moeda(c.valor)} · repasses ${moeda(c.repasses)} · despesas ${moeda(c.despesas)} · margem ${c.margem}`, d: moeda(c.lucro) })).join('') || '<p class="dica">Nenhum serviço concluído no mês.</p>'}
+${custoConc.length ? L('Lucro somado dos concluídos', moeda(soma(custoConc.map(x => x.c.lucro))), 1) : ''}
+<p class="dica">Lucro do serviço = valor do serviço − repasses combinados − despesas lançadas no serviço (de qualquer data).</p>`;
     const rotMes = new Date(mes + '-01T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
     el.innerHTML = `<div class="no-print"><div class="acoes"><button class="btn sec" data-m="-1">‹ Anterior</button><button class="btn sec" data-m="1">Próximo ›</button></div><input type="month" id="mes" value="${mes}" style="margin-top:10px"></div>
 <article class="doc" style="margin-top:12px">${e.empresaNome ? `<b>${esc(e.empresaNome)}</b><br>` : ''}<h2 style="text-transform:capitalize;margin-top:6px">Relatório de ${rotMes}</h2>
@@ -149,7 +160,8 @@ ${prest.map(s => tr({ e: cl(s), s: esc(s.descricao || '') + ' · ' + sit(s), d: 
 ${canc.length ? `<h3>Cancelados no mês</h3>${canc.map(s => tr({ e: cl(s), s: esc(s.descricao || ''), d: moeda(s.valorTotal) })).join('')}` : ''}
 ${secaoExec}
 <h3>Recebimentos e pagamentos</h3>
-${L('Recebido no mês', moeda(soma(rec.map(r => +r.valor))), 1)}${L('Pago a terceiros e auxiliares', moeda(soma(pag.map(p => +p.valor))), 1)}${L('Saldo do mês', moeda(soma(rec.map(r => +r.valor)) - soma(pag.map(p => +p.valor))), 1)}${L('Previsto a receber (vence no mês)', moeda(soma(pend.map(r => +r.valor))), 1)}
+${L('Recebido no mês', moeda(soma(rec.map(r => +r.valor))), 1)}${L('Pago a terceiros e auxiliares', moeda(soma(pag.map(p => +p.valor))), 1)}${L('Saldo do mês (antes das despesas)', moeda(soma(rec.map(r => +r.valor)) - soma(pag.map(p => +p.valor))), 1)}${L('Previsto a receber (vence no mês)', moeda(soma(pend.map(r => +r.valor))), 1)}
+${secaoLucro}
 <h3>Recebimentos</h3>${rec.map(r => tr({ e: cl(sm[r.servicoId] || om[r.orcamentoId]), s: data(r.dataRecebida) + ' · ' + (rotForma(r)), d: moeda(r.valor) })).join('') || '<p class="dica">Nenhum recebimento.</p>'}
 <h3>Pagamentos</h3>${pag.map(p => tr({ e: esc(rotExec(ex[p.executorId])), s: data(p.data) + ' · ' + cl(sm[p.servicoId]) + ' · ' + (FN[p.forma] || ''), d: moeda(p.valor) })).join('') || '<p class="dica">Nenhum pagamento.</p>'}</article>
 <div class="no-print"><button class="btn sec" data-p>Imprimir / salvar como PDF</button></div>`;
