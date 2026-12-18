@@ -1,7 +1,24 @@
 // Etapa 4: orçamentos, modelos recorrentes e orçamento simplificado para o cliente.
 const Orc = (() => {
   const { esc, moeda, data, toast, confirmar, formulario, hoje } = App;
-  const STATUS = { rascunho: 'Rascunho', enviado: 'Enviado ao cliente', aprovado: 'Aprovado pelo cliente', recusado: 'Recusado', expirado: 'Expirado' };
+  const STATUS = { rascunho: 'Orçamento', enviado: 'Enviado ao cliente', aprovado: 'Aprovado pelo cliente', concluido: 'Concluído', recusado: 'Recusado', expirado: 'Expirado' };
+  // Progressão visual da situação (cores do infográfico): 4 etapas; recusado/expirado ficam fora do fluxo.
+  const FLUXO = ['rascunho', 'enviado', 'aprovado', 'concluido'];
+  const ETAPA = { rascunho: 'Orçamento', enviado: 'Enviado', aprovado: 'Aprovado', concluido: 'Concluído' };
+  const SVG = d => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ICO = {
+    rascunho: SVG('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/>'),
+    enviado: SVG('<path d="M21 3L3 11l7 3 3 7z"/><path d="M10 14l11-11"/>'),
+    aprovado: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'),
+    concluido: SVG('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>')
+  };
+  const progresso = (status, clicavel) => {
+    const i = FLUXO.indexOf(status), tag = clicavel ? 'button type="button"' : 'div', fim = clicavel ? 'button' : 'div';
+    return `<div class="prog${i < 0 ? ' fora' : ''}">${FLUXO.map((k, j) => `<${tag} class="pe s-${k}${j < i ? ' feito' : j === i ? ' atual' : ''}"${clicavel ? ` data-etapa="${k}" aria-label="Mudar situação para ${ETAPA[k]}"` : ''}${j === i ? ' aria-current="step"' : ''}>
+<span class="pb">${j < i ? SVG('<path d="M6 12.5l4 4 8-9"/>') : ICO[k]}</span><span class="pl"><i></i></span><span class="pn">0${j + 1}</span><span class="pt">${ETAPA[k]}</span></${fim}>`).join('')}</div>` +
+      (i < 0 ? `<p class="prog-fora s-${status}">Pedido ${esc(STATUS[status] || status).toLowerCase()}: fora do fluxo. Toque numa etapa para retomar.</p>` : '');
+  };
+  const miniProg = status => { const i = FLUXO.indexOf(status); return `<span class="mprog" aria-hidden="true">${FLUXO.map((k, j) => `<i class="s-${k}${i >= 0 && j <= i ? ' on' : ''}"></i>`).join('')}</span>`; };
   const STT = { na: 'Não se aplica', pendente: 'Ainda não enviado ao terceirizado', enviado: 'Enviado ao terceirizado', aprovado: 'Aprovado pelo terceirizado', recusado: 'Recusado pelo terceirizado' };
   const FORN = { marceneiro: 'Marceneiro (eu compro)', cliente: 'Cliente (ele compra)', na: 'Não se aplica' };
   const NUM = ['clienteId', 'ajusteSinal', 'garantiaDias', 'ajusteValor', 'pagParcelas', 'pagTotalCartao'];
@@ -135,7 +152,7 @@ const Orc = (() => {
       <select id="fil" style="margin-top:12px"><option value="">Todas as situações</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <div class="card" style="margin-top:12px">${l.map(o => { const c = calcular(o, ats.filter(a => a.orcamentoId === o.id), mats.filter(m => m.orcamentoId === o.id));
         const pg = etqPag(pagoDe(rcs.filter(r => r.status === 'recebido' && (r.orcamentoId === o.id || (o.servicoId && r.servicoId === o.servicoId)))), c.total);
-        return `<a class="linha" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')} · ${STATUS[o.status]}${o.validade ? ' · até ' + data(o.validade) : ''}</small></span><span style="text-align:right"><b>${moeda(c.total)}</b><br><span class="etq ${pg[0]}">${pg[1]}</span></span></a>`; }).join('')
+        return `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}${o.validade && (o.status === 'enviado' || o.status === 'rascunho') ? ' · até ' + data(o.validade) : ''}</small><span class="etq st">${STATUS[o.status]}</span>${miniProg(o.status)}</span><span style="text-align:right"><b>${moeda(c.total)}</b><br><span class="etq ${pg[0]}">${pg[1]}</span></span></a>`; }).join('')
         || `<div class="vazio">${os.length ? 'Nenhum pedido nesta situação.' : 'Nenhum pedido ainda. Toque em “Novo pedido”.'}</div>`}</div>`;
     el.querySelector('#fil').onchange = e => { filtro = e.target.value; lista(el); };
   }
@@ -146,6 +163,8 @@ const Orc = (() => {
     const [clientes, tipos, exs] = await Promise.all([DB.todos('clientes'), DB.todos('tiposServico'), DB.todos('executores')]);
     clientes.sort(porNome);
     const st = id ? await carregar(id) : { o: novo(), ats: [], mats: [] };
+    const cliIni = +new URLSearchParams(location.hash.split('?')[1] || '').get('cliente');
+    if (!id && cliIni && clientes.some(x => x.id === cliIni)) st.o.clienteId = cliIni;
     if (!st.o) return el.innerHTML = '<div class="alerta">Pedido não encontrado.</div>';
     const exMap = Object.fromEntries(exs.map(e => [e.id, e])), tNome = Object.fromEntries(tipos.map(t => [t.id, t.nome]));
     const opt = (ops, at) => ops.map(([v, t]) => `<option value="${esc(v)}" ${String(at ?? '') === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
@@ -195,9 +214,10 @@ const Orc = (() => {
       el.innerHTML = `${o.clienteId ? '' : '<div class="alerta">Escolha o cliente para o pedido começar a ser salvo automaticamente.</div>'}
 <div class="card"><h2>${o.numero ? 'Pedido ' + o.numero : 'Novo pedido'}</h2>
   <label class="campo"><span>Cliente</span>${sel('clienteId', [['', '— escolha o cliente —'], ...clientes.map(x => [x.id, x.nome])])}</label>
-  <button class="btn mini sec" data-a="novoCli" style="margin-bottom:12px">+ Novo cliente</button>
+  <div class="acoes" style="margin-bottom:12px"><button class="btn mini sec" data-a="novoCli">+ Novo cliente</button>${o.clienteId ? `<a class="btn mini sec" href="#/cliente?id=${o.clienteId}">Ver tudo do cliente</a>` : ''}</div>
   ${inp('descricao', 'Descrição do trabalho')}${inp('data', 'Data', 'date')}${inp('validade', 'Válido até', 'date')}
-  <label class="campo"><span>Situação</span>${sel('status', Object.entries(STATUS))}</label></div>
+  <label class="campo"><span>Situação</span>${sel('status', Object.entries(STATUS))}</label>
+  ${progresso(o.status, true)}</div>
 ${visHtml}
 <div class="card"><h2>Serviços</h2>
   ${blocoAt}
@@ -218,7 +238,7 @@ ${visHtml}
   ${ta('condicoes', 'Outras condições (ex.: 50% de entrada)')}</div>
 <div class="card"><h2>Condições</h2>${inp('garantiaDias', 'Garantia (dias após a conclusão)', 'number')}${ta('obs', 'Observações')}</div>
 <button class="btn" data-a="salvar">Salvar pedido</button>
-${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Ver orçamento para o cliente</a><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button><button class="btn perigo" data-a="del">Excluir pedido</button>` : ''}`;
+${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Enviar orçamento para o cliente</a><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button><button class="btn perigo" data-a="del">Excluir pedido</button>` : ''}`;
       scrollTo(0, y);
     }
 
@@ -267,7 +287,7 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
       st.o[k] = NUM.includes(k) ? (t.value === '' ? null : Number(t.value)) : t.value;
       if (k === 'pagForma' && t.value === 'credito' && !st.o.pagParcelas) st.o.pagParcelas = 1;
       if (k === 'clienteId') await recarregar();
-      if (k === 'fornecedor' || k === 'clienteId' || k === 'pagForma') pinta(); else pintaTot();
+      if (k === 'fornecedor' || k === 'clienteId' || k === 'pagForma' || k === 'status') pinta(); else pintaTot();
       await gravar();
       if (k === 'status' && t.value === 'aprovado' && !st.o.servicoId && st.o.id && await confirmar('Criar o serviço a partir deste pedido aprovado?', 'Criar serviço')) {
         const sid = await Srv.criarDeOrcamento(st); await gravar(); location.hash = '#/servico?id=' + sid;
@@ -275,6 +295,8 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
     };
     el.oninput = e => { const k = e.target.dataset.k; if (k !== 'pagParcelas' && k !== 'pagTotalCartao') return; st.o[k] = e.target.value === '' ? null : Number(e.target.value); pintaTot(); };
     el.onclick = async e => {
+      const et = e.target.closest('[data-etapa]');
+      if (et) { const sl = el.querySelector('[data-k="status"]'); if (sl.value === et.dataset.etapa) return; sl.value = et.dataset.etapa; sl.dispatchEvent(new Event('change', { bubbles: true })); return; }
       const b = e.target.closest('[data-a]');
       if (!b) { const a = e.target.closest('[data-at]'), m = e.target.closest('[data-mat]'), rr = e.target.closest('[data-rec]'), vi = e.target.closest('[data-vid]'); if (vi) { if (await Agenda.abrir(+vi.dataset.vid)) { await recarregar(); pinta(); } return; } if (a) abrirAt(+a.dataset.at); else if (m) abrirMat(+m.dataset.mat); else if (rr) abrirRec(+rr.dataset.rec); return; }
       const a = b.dataset.a, i = +b.dataset.i;
@@ -301,7 +323,7 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
           ajusteSinal: o.ajusteSinal, ajusteModo: o.ajusteModo, ajusteValor: o.ajusteValor, pagForma: o.pagForma, pagParcelas: o.pagParcelas, atividades: st.ats.map(strip), materiais: st.mats.map(strip) });
         toast('Modelo criado. Veja em Mais → Pedidos recorrentes.');
       }
-      else if (a === 'dup') { if (await confirmar('Criar uma cópia deste pedido como rascunho?', 'Duplicar')) location.hash = '#/orcamento?id=' + await criar(st.o, st.ats, st.mats); }
+      else if (a === 'dup') { if (await confirmar('Criar uma cópia deste pedido (situação Orçamento)?', 'Duplicar')) location.hash = '#/orcamento?id=' + await criar(st.o, st.ats, st.mats); }
       else if (a === 'del') {
         if (st.o.servicoId) return toast('Este pedido já virou serviço e não pode ser excluído.');
         const rr = await recsDoPedido(st.o);
@@ -354,7 +376,7 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
       const row = e.target.closest('[data-id]'); if (!row) return;
       const m = ms.find(x => x.id == row.dataset.id);
       const v = await Cad.ficha(m.nome, `<p>${esc(nome[m.clienteId] || '')}<br>A cada ${m.periodoQtd} ${m.periodoUn}. Próxima: <b>${data(m.proxima)}</b></p><p>${m.atividades.length} serviço(s), ${m.materiais.length} material(is).</p>`,
-        [['gerar', 'Gerar pedido (rascunho)', ''], ['adiar', 'Adiar 7 dias', 'sec'], ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']]);
+        [['gerar', 'Gerar pedido (situação Orçamento)', ''], ['adiar', 'Adiar 7 dias', 'sec'], ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']]);
       if (v === 'gerar') {
         const { clienteId, descricao, fornecedor, garantiaDias, condicoes, obs, ajusteSinal, ajusteModo, ajusteValor, pagForma, pagParcelas } = m;
         const novoId = await criar({ clienteId, descricao, fornecedor, garantiaDias, condicoes, obs, ajusteSinal, ajusteModo, ajusteValor, pagForma, pagParcelas, modeloOrigemId: m.id }, m.atividades, m.materiais);
@@ -369,6 +391,15 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
     };
   }
 
+  // Tela inicial: pedidos em aberto com as cores da situação
+  App.blocosInicio?.push(async () => {
+    await expirar();
+    const [os, cs] = await Promise.all([DB.todos('orcamentos'), DB.todos('clientes')]), nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
+    const l = os.filter(o => ['rascunho', 'enviado', 'aprovado'].includes(o.status)).sort((a, b) => FLUXO.indexOf(a.status) - FLUXO.indexOf(b.status) || b.numero.localeCompare(a.numero));
+    return `<div class="card"><h2>Pedidos em aberto</h2>${l.slice(0, 8).map(o => `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}</small><span class="etq st">${ETAPA[o.status]}</span>${miniProg(o.status)}</span><span>›</span></a>`).join('') || '<p class="dica">Nenhum pedido em aberto.</p>'}
+${l.length > 8 ? `<a class="btn mini sec" href="#/orcamentos">Ver todos (${l.length})</a>` : ''}<div class="legenda">${FLUXO.map(k => `<span class="etq st s-${k}">${ETAPA[k]}</span>`).join('')}</div></div>`;
+  });
+
   App.provedoresLembrete.push(async () => {
     await expirar(); const out = [], lim = addDias(hoje(), 3);
     for (const o of await DB.todos('orcamentos')) if (o.status === 'enviado' && o.validade <= lim) out.push({ texto: `O pedido ${o.numero} vence em ${data(o.validade)}.`, href: '#/orcamento?id=' + o.id, acao: 'Abrir' });
@@ -379,5 +410,5 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
   App.rota('orcamento', { titulo: 'Pedido', nav: 'orcamentos', render: editor });
   App.rota('orcamento-doc', { titulo: 'Orçamento para o cliente', nav: 'orcamentos', render: doc });
   App.rota('modelos', { titulo: 'Pedidos recorrentes', render: modelos });
-  return { pagTexto, parcelas, FORMAS_PAG, formAtividade, calcular, carregar, STATUS, STT, FORN, criar, addDias, addPeriodo };
+  return { progresso, miniProg, FLUXO, pagTexto, parcelas, FORMAS_PAG, formAtividade, calcular, carregar, STATUS, STT, FORN, criar, addDias, addPeriodo };
 })();

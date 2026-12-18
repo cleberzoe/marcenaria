@@ -52,7 +52,7 @@ const Cad = (() => {
             if (await confirmar(`Excluir “${item.nome}”?`, 'Excluir', true)) { await d.aoExcluir?.(item); await DB.excluir(d.store, item.id); toast('Excluído.'); }
             break;
           }
-          await d.acao(v, item);
+          if (await d.acao(v, item) === 'sair') return;
         }
         App.ir();
       };
@@ -74,13 +74,14 @@ const Cad = (() => {
     await DB.salvar('materiais', m);
   }
   async function novaCotacao(materialId) {
-    const sites = await DB.todos('sitesPesquisa'), outro = 'Loja física / outro';
+    const [sites, forns] = await Promise.all([DB.todos('sitesPesquisa'), DB.todos('fornecedores')]), outro = 'Loja física / outro';
     const r = await formulario('Registrar cotação', [
       { nome: 'data', rotulo: 'Data', tipo: 'date', padrao: hoje(), obrig: true },
-      { nome: 'site', rotulo: 'Onde foi encontrado', tipo: 'select', opcoes: [...sites.map(s => [s.nome, s.nome]), [outro, outro]] },
+      { nome: 'site', rotulo: 'Onde foi encontrado', tipo: 'select', opcoes: [...forns.filter(f => f.ativo !== false).sort(porNome).map(f => ['f:' + f.id, 'Fornecedor: ' + f.nome]), ...sites.map(s => [s.nome, s.nome]), [outro, outro]] },
       { nome: 'preco', rotulo: 'Preço unitário cotado (R$)', tipo: 'number', obrig: true },
       { nome: 'obs', rotulo: 'Observação' }]);
     if (!r) return null;
+    if (r.site.startsWith('f:')) { const f = forns.find(x => x.id == r.site.slice(2)); r.fornecedorId = f?.id || null; r.site = f?.nome || outro; }
     await DB.salvar('cotacoes', { materialId, ...r }); await recalcular(materialId); toast('Cotação registrada.'); return r;
   }
   // Mostra um botão por site ativo; cada um abre a busca em nova aba (o preço é digitado depois, à mão).
@@ -101,6 +102,8 @@ const Cad = (() => {
     corpo: c => L('Telefone', c.telefone) + L('Endereço', c.endereco) + L('CPF/CNPJ', c.documento) + L('Observações', c.obs) +
       (c.telefone ? `<a class="btn" target="_blank" rel="noopener" href="${zap(c.telefone)}">Chamar no WhatsApp</a><a class="btn sec" href="tel:${digitos(c.telefone)}">Ligar</a>` : '') +
       (c.endereco ? `<a class="btn sec" target="_blank" rel="noopener" href="${esc(mapa(c.endereco))}">Abrir endereço no mapa</a>` : ''),
+    extras: () => [['historico', 'Ver tudo do cliente', '']],
+    acao: async (v, c) => { if (v === 'historico') { location.hash = '#/cliente?id=' + c.id; return 'sair'; } },
     bloqueio: async c => await emUso([['orcamentos', 'clienteId', c.id], ['servicos', 'clienteId', c.id], ['visitas', 'clienteId', c.id], ['modelosOrcamento', 'clienteId', c.id]])
       ? 'Este cliente já tem orçamentos, serviços ou visitas. Não dá para excluir.' : null
   });
@@ -167,10 +170,59 @@ const Cad = (() => {
     bloqueio: async t => await emUso([['orcamentoAtividades', 'tipoServicoId', t.id], ['atividades', 'tipoServicoId', t.id]]) ? 'Este tipo já é usado em atividades. Não dá para excluir.' : null
   });
 
+  // ---- tudo de um cliente: pedidos, serviços, visitas e pagamentos
+  async function cliente(el) {
+    const id = +new URLSearchParams(location.hash.split('?')[1] || '').get('id'), c = await DB.obter('clientes', id);
+    if (!c) return el.innerHTML = '<div class="alerta">Cliente não encontrado.</div>';
+    const [os, oats, omats, ss, vs, rs, exl] = await Promise.all(['orcamentos', 'orcamentoAtividades', 'orcamentoMateriais', 'servicos', 'visitas', 'recebimentos', 'executores'].map(s => DB.todos(s)));
+    const ex = Object.fromEntries(exl.map(e => [e.id, e])), h = hoje(), soma = a => a.reduce((x, y) => x + y, 0);
+    const meusO = os.filter(o => o.clienteId === id).sort((a, b) => b.numero.localeCompare(a.numero)), meusS = ss.filter(s => s.clienteId === id).sort((a, b) => b.id - a.id);
+    const oIds = new Set(meusO.map(o => o.id)), sIds = new Set(meusS.map(s => s.id)), om = Object.fromEntries(meusO.map(o => [o.id, o])), sm = Object.fromEntries(meusS.map(s => [s.id, s]));
+    const recs = rs.filter(r => oIds.has(r.orcamentoId) || sIds.has(r.servicoId)).sort((a, b) => (b.dataRecebida || b.vencimento || '').localeCompare(a.dataRecebida || a.vencimento || ''));
+    const totO = o => Orc.calcular(o, oats.filter(a => a.orcamentoId === o.id), omats.filter(m => m.orcamentoId === o.id), ex).total;
+    // valor contratado: pedidos aprovados/concluídos (pelo serviço gerado) + serviços avulsos
+    const contratado = soma(meusS.filter(s => s.status !== 'cancelado').map(s => +s.valorTotal || 0)) + soma(meusO.filter(o => !o.servicoId && (o.status === 'aprovado' || o.status === 'concluido')).map(totO));
+    const recebido = soma(recs.filter(r => r.status === 'recebido').map(r => +r.valor || 0)), previsto = soma(recs.filter(r => r.status === 'previsto').map(r => +r.valor || 0));
+    const minhasV = vs.filter(v => v.clienteId === id), cm = { [id]: c };
+    const vAg = minhasV.filter(v => v.status === 'agendada').sort(Agenda.asc), vRe = minhasV.filter(v => v.status === 'realizada').sort(Agenda.desc), vCa = minhasV.filter(v => v.status === 'cancelada').sort(Agenda.desc);
+    const STS = { andamento: 'Em andamento', concluido: 'Concluído', cancelado: 'Cancelado' };
+    const bloco = (t, l) => l.length ? `<h3 style="margin:10px 0 6px">${t}</h3>` + l.map(v => Agenda.linha(v, cm, h, true)).join('') : '';
+    const L2 = (r, v, b) => `<div class="linha"><span>${r}</span>${b ? `<b>${v}</b>` : `<span>${v}</span>`}</div>`;
+    let aba = new URLSearchParams(location.hash.split('?')[1] || '').get('aba') || 'pedidos';
+    const ABAS = [['pedidos', 'Pedidos', meusO.length], ['servicos', 'Serviços', meusS.length], ['visitas', 'Visitas', minhasV.length], ['pagamentos', 'Pagamentos', recs.length]];
+    const pinta = () => {
+      const corpo = {
+        pedidos: meusO.map(o => `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero}<small>${esc(o.descricao || '')} · ${data(o.data)}</small><span class="etq st">${Orc.STATUS[o.status]}</span>${Orc.miniProg(o.status)}</span><b>${moeda(totO(o))}</b></a>`).join('') || '<p class="dica">Nenhum pedido.</p>',
+        servicos: meusS.map(s => `<a class="linha" href="#/servico?id=${s.id}"><span>${esc(Srv.rotulo(s))} · ${s.orcamentoId ? 'Pedido' : 'Avulso'}<small>${esc(s.descricao || '')} · ${STS[s.status]} · início ${data(s.dataInicio)}${s.garantiaAte ? ' · garantia até ' + data(s.garantiaAte) : ''}</small></span><b>${moeda(s.valorTotal)}</b></a>`).join('') || '<p class="dica">Nenhum serviço.</p>',
+        visitas: `<button class="btn" data-a="visita">+ Agendar visita</button>${bloco('Agendadas', vAg)}${bloco('Histórico: realizadas', vRe)}${bloco('Canceladas', vCa)}${minhasV.length ? '' : '<p class="dica">Nenhuma visita.</p>'}`,
+        pagamentos: recs.map(r => { const o = om[r.orcamentoId] || (sm[r.servicoId] && om[sm[r.servicoId].orcamentoId]), s = sm[r.servicoId];
+          return `<a class="linha" href="${s ? '#/fin-servico?id=' + s.id : '#/orcamento?id=' + r.orcamentoId}"><span>${moeda(r.valor)}<small>${r.status === 'recebido' ? 'Recebido em ' + data(r.dataRecebida) : 'Vence em ' + data(r.vencimento)} · ${esc(Fin.rotForma(r))} · ${o ? 'Pedido ' + o.numero : 'Avulso ' + esc(Srv.rotulo(s))}</small></span><b>${r.status === 'recebido' ? 'Recebido' : 'Previsto'}</b></a>`; }).join('') || '<p class="dica">Nenhum pagamento.</p>'
+      }[aba];
+      el.innerHTML = `<div class="card"><h2>${esc(c.nome)}</h2>${c.telefone ? `<p style="margin:0">${esc(c.telefone)}</p>` : ''}${c.endereco ? `<p class="dica">${esc(c.endereco).replace(/\n/g, '<br>')}</p>` : ''}
+  <div class="acoes">${c.telefone ? `<a class="btn mini" target="_blank" rel="noopener" href="${zap(c.telefone)}">WhatsApp</a>` : ''}${c.endereco ? `<a class="btn mini sec" target="_blank" rel="noopener" href="${esc(mapa(c.endereco))}">Mapa</a>` : ''}<button class="btn mini sec" data-a="editar">Editar</button></div></div>
+<div class="card">${L2('Valor contratado', moeda(contratado))}${L2('Já recebido', moeda(recebido))}${previsto ? L2('Previsto (a receber)', moeda(previsto)) : ''}${L2('Saldo em aberto', moeda(Math.max(0, contratado - recebido)), 1)}</div>
+<a class="btn" href="#/orcamento?cliente=${id}">+ Novo pedido para este cliente</a>
+<div class="chips wrap" style="margin-top:12px">${ABAS.map(([k, t, n]) => `<button class="chip ${aba === k ? 'on' : ''}" data-aba="${k}">${t} <b>${n}</b></button>`).join('')}</div>
+<div class="card" style="margin-top:12px">${corpo}</div>`;
+    };
+    pinta();
+    el.onclick = async e => {
+      const t = e.target, ab = t.closest('[data-aba]'), a = t.closest('[data-a]')?.dataset.a, vid = t.closest('[data-vid]');
+      if (ab) { aba = ab.dataset.aba; try { history.replaceState(null, '', `#/cliente?id=${id}&aba=${aba}`); } catch (_) {} return pinta(); }
+      if (vid) { if (await Agenda.abrir(+vid.dataset.vid)) App.ir(); return; }
+      if (a === 'visita') { if (await Agenda.nova({ clienteId: id })) App.ir(); }
+      else if (a === 'editar') {
+        const r = await formulario('Editar: ' + c.nome, [{ nome: 'nome', rotulo: 'Nome', obrig: true }, { nome: 'telefone', rotulo: 'Telefone / WhatsApp', tipo: 'tel' }, { nome: 'endereco', rotulo: 'Endereço', tipo: 'textarea' }, { nome: 'documento', rotulo: 'CPF/CNPJ (opcional)' }, { nome: 'obs', rotulo: 'Observações', tipo: 'textarea' }], c);
+        if (r) { await DB.salvar('clientes', { ...c, ...r }); toast('Salvo.'); App.ir(); }
+      }
+    };
+  }
+
   App.rota('clientes', { titulo: 'Clientes', render: clientes });
+  App.rota('cliente', { titulo: 'Cliente', nav: 'mais', render: cliente });
   App.rota('terceirizados', { titulo: 'Terceirizados', render: terceirizados });
   App.rota('auxiliares', { titulo: 'Auxiliares', render: auxiliares });
   App.rota('materiais', { titulo: 'Materiais e cotações', render: materiais });
   App.rota('tipos', { titulo: 'Tipos de serviço', render: tipos });
-  return { ficha, novoTerceirizado, pesquisarPreco, novaCotacao, recalcular, unidades, zap, mapa };
+  return { crud, ficha, novoTerceirizado, pesquisarPreco, novaCotacao, recalcular, unidades, zap, mapa };
 })();

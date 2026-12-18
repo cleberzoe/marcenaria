@@ -28,6 +28,9 @@ const Srv = (() => {
     return sid;
   }
 
+  // mantém a situação do pedido de origem em dia com o serviço (concluir → Concluído; reabrir → Aprovado)
+  const sitPedido = async (s, st) => { if (!s.orcamentoId) return; const o = await DB.obter('orcamentos', s.orcamentoId); if (o && o.status !== st) { o.status = st; await DB.salvar('orcamentos', o); } };
+
   // ---------- lista
   let filtro = 'andamento';
   async function lista(el) {
@@ -69,7 +72,7 @@ const Srv = (() => {
 ${(s.materiais || []).length ? `<div class="card"><h2>Materiais</h2>${s.materiais.map(m => `<div class="linha"><span>${esc(m.item)}</span><span>${m.qtd} ${esc(m.unidade)}</span></div>`).join('')}<p class="dica">Fornecidos por: ${esc(Orc.FORN[s.fornecedor] || '')}</p></div>` : ''}
 <div class="card"><h2>Documentos e agenda</h2><a class="btn" href="#/fin-servico?id=${id}">Financeiro do serviço</a><a class="btn sec" href="#/os-interna?id=${id}">Ordem de serviço interna</a>
   ${terceiros.map(t => `<a class="btn sec" href="#/os-terceiro?s=${id}&e=${t}">OS do terceirizado: ${esc(ex[t].nome)}</a>`).join('')}
-  <button class="btn sec" data-a="visita">Agendar visita</button></div>
+  <button class="btn sec" data-a="visita">Agendar visita</button><a class="btn sec" href="#/compra?servico=${id}">Comprar materiais (cotar com fornecedores)</a></div>
 ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir serviço</button><button class="btn sec" data-a="cancelar">Cancelar serviço</button>' : '<button class="btn sec" data-a="reabrir">Reabrir serviço</button>'}
 <button class="btn sec" data-a="editar">Editar dados</button><button class="btn perigo" data-a="excluir">Excluir serviço</button>`;
 
@@ -99,17 +102,17 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
         const r = await formulario('Concluir serviço', [{ nome: 'dataConclusao', rotulo: 'Data de conclusão', tipo: 'date', padrao: hoje(), obrig: true }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number', padrao: s.garantiaDias ?? App.cfg.garantiaDias ?? 0 }]);
         if (!r) return; Object.assign(s, r, { status: 'concluido', garantiaAte: r.garantiaDias ? Orc.addDias(r.dataConclusao, r.garantiaDias) : null });
         for (const x of ats) if (x.status !== 'concluida') { x.status = 'concluida'; await DB.salvar('atividades', x); }
-        await DB.salvar('servicos', s); toast('Serviço concluído.'); App.ir();
+        await DB.salvar('servicos', s); await sitPedido(s, 'concluido'); toast(s.orcamentoId ? 'Serviço concluído. O pedido passou para “Concluído”.' : 'Serviço concluído.'); App.ir();
       }
       else if (a === 'cancelar' && await confirmar('Cancelar este serviço?', 'Cancelar serviço', true)) { s.status = 'cancelado'; s.dataCancelamento = hoje(); await DB.salvar('servicos', s); App.ir(); }
-      else if (a === 'reabrir') { Object.assign(s, { status: 'andamento', dataConclusao: null, garantiaAte: null, dataCancelamento: null }); await DB.salvar('servicos', s); App.ir(); }
+      else if (a === 'reabrir') { Object.assign(s, { status: 'andamento', dataConclusao: null, garantiaAte: null, dataCancelamento: null }); await DB.salvar('servicos', s); await sitPedido(s, 'aprovado'); App.ir(); }
       else if (a === 'editar') {
         const r = await formulario('Editar serviço', [{ nome: 'descricao', rotulo: 'Descrição', obrig: true }, { nome: 'valorTotal', rotulo: 'Valor total (R$)', tipo: 'number', obrig: true }, { nome: 'dataInicio', rotulo: 'Início', tipo: 'date' }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number' }], s);
         if (r) { Object.assign(s, r); if (s.dataConclusao && s.garantiaDias) s.garantiaAte = Orc.addDias(s.dataConclusao, s.garantiaDias); await DB.salvar('servicos', s); App.ir(); }
       }
       else if (a === 'excluir') {
-        const usado = (await Promise.all(['recebimentos', 'pagamentos'].map(t => DB.porIndice(t, 'servicoId', id)))).some(l => l.length);
-        if (usado) return toast('Há recebimentos ou pagamentos neste serviço. Não dá para excluir.');
+        const usado = (await Promise.all(['recebimentos', 'pagamentos', 'despesas'].map(t => DB.porIndice(t, 'servicoId', id)))).some(l => l.length);
+        if (usado) return toast('Há recebimentos, pagamentos ou despesas neste serviço. Não dá para excluir.');
         if (!await confirmar('Excluir este serviço e suas atividades?', 'Excluir', true)) return;
         for (const x of ats) await DB.excluir('atividades', x.id);
         for (const v of await DB.todos('visitas')) if (v.servicoId === id) { v.servicoId = null; await DB.salvar('visitas', v); }

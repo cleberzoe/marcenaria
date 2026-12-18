@@ -3,7 +3,7 @@ const CACHE = 'marcenaria-' + VERSAO_APP;
 // Ao criar um arquivo novo nas próximas etapas, inclua-o nesta lista.
 const ARQUIVOS = [
   './', 'index.html', 'manifest.json', 'css/app.css',
-  'js/versao.js', 'js/db.js', 'js/app.js', 'js/config.js', 'js/cadastros.js', 'js/orcamentos.js', 'js/servicos.js', 'js/agenda.js', 'js/financeiro.js',
+  'js/versao.js', 'js/db.js', 'js/app.js', 'js/config.js', 'js/cadastros.js', 'js/orcamentos.js', 'js/servicos.js', 'js/agenda.js', 'js/despesas.js', 'js/compras.js', 'js/financeiro.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'
 ];
 self.addEventListener('install', e => {
