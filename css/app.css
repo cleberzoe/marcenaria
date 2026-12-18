@@ -126,9 +126,27 @@ details.forma summary small{display:block;color:var(--mudo);font-weight:400}
 details.forma[open] summary{border-bottom:1px dashed var(--bd)}
 details.forma .linha{padding-left:14px}
 .f-dinheiro{--fc:#2E7D4F}.f-pix{--fc:#1E9E8F}.f-debito{--fc:#2B6CB0}.f-credito{--fc:#8B3FA0}.f-cartao{--fc:#5A67D8}.f-boleto{--fc:#B8892B}.f-transferencia{--fc:#6B7280}
-.linha>span:first-child{flex:1 1 60%;min-width:0}
+.linha>span:first-child{flex:1 1 0;min-width:45%}
+.linha>:last-child:not(:first-child){text-align:right}
 .chips.wrap{flex-wrap:wrap;overflow:visible}
 .doc h4{font-size:.92rem;margin:10px 0 2px;color:#444}
 .doc .sec-an{margin-top:22px;padding-top:12px;border-top:2px solid #111}
 .doc .linha small{color:#555}
 .forma-tot{border-left:5px solid var(--fc);padding-left:8px}
+/* Compras */
+.cst-cotacao{color:var(--s-enviado)}.cst-comprada{color:var(--s-aprovado)}.cst-recebida{color:var(--ok)}.cst-cancelada{color:var(--s-fora)}
+.linha .etq[class*=cst-]{margin-top:4px}
+.cprog{display:flex;gap:4px;margin:0 0 12px}
+.cprog span{flex:1;text-align:center;font-size:.75rem;font-weight:700;padding:6px 2px;border-radius:8px;background:var(--bg);color:var(--mudo);border:1.5px solid var(--bd)}
+.cprog span.on{background:color-mix(in srgb,var(--prim) 15%,transparent);color:var(--prim);border-color:var(--prim)}
+.cprog span.at{background:var(--prim);color:var(--ptx)}
+.tabx{overflow-x:auto;margin:0 -4px 6px}
+table.cmp{border-collapse:collapse;font-size:.85rem;min-width:100%}
+table.cmp th,table.cmp td{padding:6px;border-bottom:1px solid var(--bd);text-align:right;vertical-align:top;white-space:nowrap}
+table.cmp th:first-child,table.cmp td:first-child{text-align:left;white-space:normal;min-width:90px}
+table.cmp th{white-space:normal;min-width:80px}
+table.cmp small{color:var(--mudo)}
+table.cmp td.min{color:var(--ok);font-weight:800}
+table.cmp .esc{background:color-mix(in srgb,var(--s-aprovado) 10%,transparent)}
+table.cmp tr.tot td{font-weight:800;border-top:2px solid var(--bd)}
+.linha.cot.escolhida{border-left:5px solid var(--s-aprovado);padding-left:8px}

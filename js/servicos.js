@@ -72,7 +72,7 @@ const Srv = (() => {
 ${(s.materiais || []).length ? `<div class="card"><h2>Materiais</h2>${s.materiais.map(m => `<div class="linha"><span>${esc(m.item)}</span><span>${m.qtd} ${esc(m.unidade)}</span></div>`).join('')}<p class="dica">Fornecidos por: ${esc(Orc.FORN[s.fornecedor] || '')}</p></div>` : ''}
 <div class="card"><h2>Documentos e agenda</h2><a class="btn" href="#/fin-servico?id=${id}">Financeiro do serviço</a><a class="btn sec" href="#/os-interna?id=${id}">Ordem de serviço interna</a>
   ${terceiros.map(t => `<a class="btn sec" href="#/os-terceiro?s=${id}&e=${t}">OS do terceirizado: ${esc(ex[t].nome)}</a>`).join('')}
-  <button class="btn sec" data-a="visita">Agendar visita</button></div>
+  <button class="btn sec" data-a="visita">Agendar visita</button><a class="btn sec" href="#/compra?servico=${id}">Comprar materiais (cotar com fornecedores)</a></div>
 ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir serviço</button><button class="btn sec" data-a="cancelar">Cancelar serviço</button>' : '<button class="btn sec" data-a="reabrir">Reabrir serviço</button>'}
 <button class="btn sec" data-a="editar">Editar dados</button><button class="btn perigo" data-a="excluir">Excluir serviço</button>`;
 

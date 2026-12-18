@@ -2,14 +2,14 @@
 const Fin = (() => {
   const { esc, moeda, data, toast, confirmar, formulario, hoje } = App;
   const FORMAS = [['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['cartao', 'Cartão'], ['transferencia', 'Outros (transferência etc.)']], FN = Object.fromEntries(FORMAS);
-  const soma = a => a.reduce((x, y) => x + y, 0), arred = v => Math.round(v * 100) / 100;
+  const soma = a => a.reduce((x, y) => x + y, 0), arred = v => Math.round(v * 100) / 100 + 0; // + 0 evita "-R$ 0,00"
   const param = k => new URLSearchParams(location.hash.split('?')[1] || '').get(k);
   const mapa = l => Object.fromEntries(l.map(x => [x.id, x]));
   const tudo = async () => { const [ss, rs, ps, ats, ex, cs, os] = await Promise.all(['servicos', 'recebimentos', 'pagamentos', 'atividades', 'executores', 'clientes', 'orcamentos'].map(s => DB.todos(s))); return { ss, rs, ps, ats, ex: mapa(ex), cm: mapa(cs), om: mapa(os) }; };
   const L = (r, v, b) => `<div class="linha"><span>${r}</span>${b ? `<b>${v}</b>` : `<span>${v}</span>`}</div>`;
 
   const padroesPag = o => ({ dinheiro: { forma: 'dinheiro' }, pix: { forma: 'pix' }, debito: { forma: 'cartao', tipoCartao: 'debito' }, credito: { forma: 'cartao', tipoCartao: 'credito', parcelas: o.pagParcelas || 1 } })[o.pagForma] || {};
-  const rotForma = r => r.forma === 'cartao' && r.tipoCartao === 'credito' ? `Cartão de crédito ${r.parcelas || 1}x` : r.forma === 'cartao' && r.tipoCartao === 'debito' ? 'Cartão de débito' : (FN[r.forma] || '');
+  const rotForma = r => r.forma === 'cartao' && r.tipoCartao === 'credito' ? `Cartão de crédito ${r.parcelas || 1}x` : r.forma === 'cartao' && r.tipoCartao === 'debito' ? 'Cartão de débito' : (FN[r.forma] || FK[r.forma] || '');
   // Formulário único de recebimento (pedido e serviço): forma → (cartão: débito/crédito → parcelas). Devolve o registro pronto ou null.
   async function formPagamento(base, o = {}) {
     let ini = null;
@@ -126,13 +126,13 @@ ${qd.html}`;
     return { rec, pag, pagT, pagA, desp, origem, recPed: t(rec.filter(r => origem(r) === 'pedido')), recAv: t(rec.filter(r => origem(r) === 'avulso')),
       totRec: t(rec), totPagT: t(pagT), totPagA: t(pagA), totDesp: t(desp), saldo: arred(t(rec) - t(pag) - t(desp)) };
   }
-  const per = App.novoPeriodo();
+  let per = null; // período escolhido (criado na primeira abertura: mês atual)
   // grupos por forma, cada um abre a lista dos lançamentos
   const blocoFormas = (l, linhaDe, vazio) => porForma(l).map(([k, n, itens, v]) => `<details class="forma f-${k}"><summary><span>${esc(n)} <small>${itens.length} lançamento(s)</small></span><b>${moeda(v)}</b></summary>${itens.map(linhaDe).join('')}</details>`).join('') || `<p class="dica">${vazio}</p>`;
 
   // ---------- visão geral
   async function principal(el) {
-    const d = await tudo(); d.dsp = await DB.todos('despesas');
+    per = per || App.novoPeriodo(); const d = await tudo(); d.dsp = await DB.todos('despesas');
     const { ss, rs, ps, ats, ex, cm, om } = d, h = hoje(), iv = App.intervalo(per), mv = movimento(d, iv.ini, iv.fim); let aReceber = 0, aRepT = 0, aRepA = 0; const saldos = [], reps = [];
     for (const s of ss.filter(x => x.status !== 'cancelado')) {
       const c = calc(s, rs.filter(r => r.servicoId === s.id), ats.filter(a => a.servicoId === s.id), ps.filter(p => p.servicoId === s.id), ex);
@@ -145,7 +145,7 @@ ${qd.html}`;
     const hrefRec = r => r.servicoId ? '#/fin-servico?id=' + r.servicoId : '#/orcamento?id=' + r.orcamentoId;
     const linRec = r => `<a class="linha" href="${hrefRec(r)}"><span>${quem(r)}<small>${data(r.dataRecebida)} · ${mv.origem(r) === 'pedido' ? 'Pedido' : 'Serviço avulso'} · ${esc(rotForma(r))}</small></span><b>${moeda(r.valor)}</b></a>`;
     const linPag = p => `<a class="linha" href="#/fin-servico?id=${p.servicoId}"><span>${esc(ex[p.executorId]?.nome || '?')}<small>${data(p.data)} · ${smx[p.servicoId] ? esc(Srv.rotulo(smx[p.servicoId]) + ' · ' + (cm[smx[p.servicoId].clienteId]?.nome || '')) : ''} · ${esc(rotForma(p))}</small></span><b>${moeda(p.valor)}</b></a>`;
-    const linDesp = x => `<div class="linha"><span>${esc(x.descricao)}<small>${data(x.data)} · ${esc(Desp.CN[x.categoria] || '')} · ${esc(Desp.FN[x.forma] || '')}</small></span><b>${moeda(x.valor)}</b></div>`;
+    const linDesp = x => `<div class="linha"><span>${esc(x.descricao)}<small>${data(x.data)} · ${esc(Desp.CN[x.categoria] || '')} · ${esc(rotForma(x))}</small></span><b>${moeda(x.valor)}</b></div>`;
     el.innerHTML = `${App.seletorPeriodo(per)}
 <div class="card"><h2>Movimento: ${esc(iv.rotulo.charAt(0).toUpperCase() + iv.rotulo.slice(1))}</h2>${L('Recebido de pedidos', moeda(mv.recPed))}${L('Recebido de serviços avulsos', moeda(mv.recAv))}${L('Total recebido', moeda(mv.totRec), 1)}
   ${L('(−) Pago a terceirizados', moeda(mv.totPagT))}${L('(−) Pago a auxiliares', moeda(mv.totPagA))}${L('(−) Despesas', moeda(mv.totDesp))}${L('Saldo do período', moeda(mv.saldo), 1)}</div>
@@ -160,8 +160,9 @@ ${[['terceiro', 'Repasses a TERCEIRIZADOS'], ['auxiliar', 'Pagamentos a auxiliar
   }
 
   // ---------- relatórios: Sintético (só totais) ou Analítico (totais + todos os lançamentos), para qualquer período
-  const perRel = App.novoPeriodo(); let tipoRel = 'sintetico';
+  let perRel = null, tipoRel = 'sintetico';
   async function relatorios(el) {
+    perRel = perRel || App.novoPeriodo();
     const d = await tudo(), { ss, rs, ps, ats, ex, cm, om } = d, dsp = d.dsp = await DB.todos('despesas'), [vs, os, oats, omats] = await Promise.all(['visitas', 'orcamentos', 'orcamentoAtividades', 'orcamentoMateriais'].map(x => DB.todos(x)));
     const sm = mapa(ss), iv = App.intervalo(perRel), { ini, fim } = iv, dentro = x => !!x && x >= ini && x <= fim, e = App.cfg, an = tipoRel === 'analitico';
     const mv = movimento(d, ini, fim), tot = l => arred(soma(l.map(x => +x.valor || 0)));
@@ -208,7 +209,7 @@ ${canc.length ? `<h3>Cancelados no período</h3>${canc.map(s => tr({ e: cl(s), s
 <h3>Recebimentos</h3>${formasRec.map(([k, n, it, v]) => `<h4>${esc(n)} · ${moeda(v)}</h4>` + it.map(r => tr({ e: cl(sm[r.servicoId]) || esc(`Pedido ${om[r.orcamentoId]?.numero || ''} · ${cm[om[r.orcamentoId]?.clienteId]?.nome || ''}`), s: data(r.dataRecebida) + ' · ' + (mv.origem(r) === 'pedido' ? 'Pedido' : 'Serviço avulso') + ' · ' + esc(rotForma(r)), d: moeda(r.valor) })).join('')).join('') || '<p class="dica">Nenhum recebimento.</p>'}
 ${pend.length ? `<h3>Previsto a receber</h3>${pend.sort((a, b) => a.vencimento.localeCompare(b.vencimento)).map(r => tr({ e: cl(sm[r.servicoId]), s: 'Vence em ' + data(r.vencimento) + ' · ' + esc(rotForma(r)), d: moeda(r.valor) })).join('')}` : ''}
 <h3>Pagamentos a terceirizados e auxiliares</h3>${formasPag.map(([k, n, it, v]) => `<h4>${esc(n)} · ${moeda(v)}</h4>` + it.map(p => tr({ e: esc(rotExec(ex[p.executorId])), s: data(p.data) + ' · ' + cl(sm[p.servicoId]) + ' · ' + esc(rotForma(p)), d: moeda(p.valor) })).join('')).join('') || '<p class="dica">Nenhum pagamento.</p>'}
-<h3>Despesas</h3>${mv.desp.map(x => tr({ e: esc(x.descricao), s: data(x.data) + ' · ' + esc(Desp.CN[x.categoria] || '') + ' · ' + esc(Desp.FN[x.forma] || '') + ' · ' + (x.servicoId ? cl(sm[x.servicoId]) : 'Geral da oficina'), d: moeda(x.valor) })).join('') || '<p class="dica">Nenhuma despesa.</p>'}
+<h3>Despesas</h3>${mv.desp.map(x => tr({ e: esc(x.descricao), s: data(x.data) + ' · ' + esc(Desp.CN[x.categoria] || '') + ' · ' + esc(rotForma(x)) + ' · ' + (x.servicoId ? cl(sm[x.servicoId]) : 'Geral da oficina'), d: moeda(x.valor) })).join('') || '<p class="dica">Nenhuma despesa.</p>'}
 <h3>Lucro dos serviços concluídos</h3>${custoConc.map(({ s, c }) => tr({ e: cl(s), s: `Valor ${moeda(c.valor)} · repasses ${moeda(c.repasses)} · despesas ${moeda(c.despesas)} · margem ${c.margem}`, d: moeda(c.lucro) })).join('') || '<p class="dica">Nenhum serviço concluído.</p>'}
 <p class="dica">Lucro do serviço = valor do serviço − repasses combinados − despesas lançadas no serviço (de qualquer data).</p>
 <h3>Visitas</h3>${visP.sort((a, b) => (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || ''))).map(v => tr({ e: esc(cm[v.clienteId]?.nome || '?'), s: data(v.data) + ' ' + esc(v.hora || '') + (v.obs ? ' · ' + esc(v.obs) : ''), d: { agendada: 'Agendada', realizada: 'Realizada', cancelada: 'Cancelada' }[v.status] || '' })).join('') || '<p class="dica">Nenhuma visita.</p>'}`;

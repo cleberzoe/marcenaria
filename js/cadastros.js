@@ -74,13 +74,14 @@ const Cad = (() => {
     await DB.salvar('materiais', m);
   }
   async function novaCotacao(materialId) {
-    const sites = await DB.todos('sitesPesquisa'), outro = 'Loja física / outro';
+    const [sites, forns] = await Promise.all([DB.todos('sitesPesquisa'), DB.todos('fornecedores')]), outro = 'Loja física / outro';
     const r = await formulario('Registrar cotação', [
       { nome: 'data', rotulo: 'Data', tipo: 'date', padrao: hoje(), obrig: true },
-      { nome: 'site', rotulo: 'Onde foi encontrado', tipo: 'select', opcoes: [...sites.map(s => [s.nome, s.nome]), [outro, outro]] },
+      { nome: 'site', rotulo: 'Onde foi encontrado', tipo: 'select', opcoes: [...forns.filter(f => f.ativo !== false).sort(porNome).map(f => ['f:' + f.id, 'Fornecedor: ' + f.nome]), ...sites.map(s => [s.nome, s.nome]), [outro, outro]] },
       { nome: 'preco', rotulo: 'Preço unitário cotado (R$)', tipo: 'number', obrig: true },
       { nome: 'obs', rotulo: 'Observação' }]);
     if (!r) return null;
+    if (r.site.startsWith('f:')) { const f = forns.find(x => x.id == r.site.slice(2)); r.fornecedorId = f?.id || null; r.site = f?.nome || outro; }
     await DB.salvar('cotacoes', { materialId, ...r }); await recalcular(materialId); toast('Cotação registrada.'); return r;
   }
   // Mostra um botão por site ativo; cada um abre a busca em nova aba (o preço é digitado depois, à mão).
@@ -223,5 +224,5 @@ const Cad = (() => {
   App.rota('auxiliares', { titulo: 'Auxiliares', render: auxiliares });
   App.rota('materiais', { titulo: 'Materiais e cotações', render: materiais });
   App.rota('tipos', { titulo: 'Tipos de serviço', render: tipos });
-  return { ficha, novoTerceirizado, pesquisarPreco, novaCotacao, recalcular, unidades, zap, mapa };
+  return { crud, ficha, novoTerceirizado, pesquisarPreco, novaCotacao, recalcular, unidades, zap, mapa };
 })();

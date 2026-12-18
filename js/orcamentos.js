@@ -392,7 +392,7 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
   }
 
   // Tela inicial: pedidos em aberto com as cores da situação
-  App.blocosInicio.push(async () => {
+  App.blocosInicio?.push(async () => {
     await expirar();
     const [os, cs] = await Promise.all([DB.todos('orcamentos'), DB.todos('clientes')]), nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
     const l = os.filter(o => ['rascunho', 'enviado', 'aprovado'].includes(o.status)).sort((a, b) => FLUXO.indexOf(a.status) - FLUXO.indexOf(b.status) || b.numero.localeCompare(a.numero));

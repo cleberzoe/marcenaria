@@ -110,7 +110,8 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
   const rota = (caminho, def) => rotas[caminho] = def;
   const NAV = ['inicio', 'orcamentos', 'servicos', 'agenda', 'financeiro'];
   const MENU = [
-    ['Cadastros', [['clientes', 'Clientes', 3], ['terceirizados', 'Terceirizados', 3], ['auxiliares', 'Auxiliares', 3], ['materiais', 'Materiais e cotações', 3], ['tipos', 'Tipos de serviço', 3]]],
+    ['Cadastros', [['clientes', 'Clientes', 3], ['terceirizados', 'Terceirizados', 3], ['auxiliares', 'Auxiliares', 3], ['materiais', 'Materiais e cotações', 3], ['fornecedores', 'Fornecedores', 3], ['tipos', 'Tipos de serviço', 3]]],
+    ['Compras', [['compras', 'Compras de materiais', 7]]],
     ['Pedidos', [['modelos', 'Pedidos recorrentes', 4]]],
     ['Financeiro e relatórios', [['financeiro', 'Financeiro', 6], ['despesas', 'Despesas', 6], ['relatorios', 'Relatórios (analítico e sintético)', 6]]],
     ['Sistema', [['config', 'Configurações', 2]]]
