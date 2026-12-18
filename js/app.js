@@ -80,9 +80,9 @@ const App = (() => {
   }
 
   // ---- navegação (rotas por hash: #/clientes)
-  const rotas = {}, provedoresLembrete = [];
+  const rotas = {}, provedoresLembrete = [], blocosInicio = [];
   const rota = (caminho, def) => rotas[caminho] = def;
-  const NAV = ['inicio', 'orcamentos', 'servicos', 'agenda'];
+  const NAV = ['inicio', 'orcamentos', 'servicos', 'agenda', 'financeiro'];
   const MENU = [
     ['Cadastros', [['clientes', 'Clientes', 3], ['terceirizados', 'Terceirizados', 3], ['auxiliares', 'Auxiliares', 3], ['materiais', 'Materiais e cotações', 3], ['tipos', 'Tipos de serviço', 3]]],
     ['Pedidos', [['modelos', 'Pedidos recorrentes', 4]]],
@@ -121,13 +121,14 @@ const App = (() => {
     titulo: 'Início',
     render: async el => {
       const itens = (await Promise.all(provedoresLembrete.map(f => f().catch(() => [])))).flat();
+      const blocos = (await Promise.all(blocosInicio.map(f => f().catch(() => '')))).join('');
       const nomeEmp = (cfg.empresaNome || '').trim(), logo = cfg.empresaLogo;
       const marca = nomeEmp || logo
         ? `<div class="card marca">${logo ? `<img class="logo-emp" src="${logo}" alt="Logotipo">` : ''}<div><div class="marca-nome">${esc(nomeEmp || 'Minha marcenaria')}</div>${cfg.empresaTel ? `<div class="marca-tel">${esc(cfg.empresaTel)}</div>` : ''}</div></div>`
         : '<a class="alerta" style="display:block;text-decoration:none" href="#/config">Cadastre o nome e o logotipo da sua empresa em Configurações → Dados da empresa.</a>';
       el.innerHTML = marca + (itens.length
         ? itens.map(i => `<div class="alerta">${esc(i.texto)}${i.href ? ` <a href="${i.href}">${esc(i.acao || 'Abrir')}</a>` : ''}</div>`).join('')
-        : `<div class="card vazio">Nenhum lembrete por enquanto.</div>`) +
+        : `<div class="card vazio">Nenhum lembrete por enquanto.</div>`) + blocos +
         `<div class="card"><h2>Atalhos</h2><a class="btn" href="#/orcamentos">Pedidos</a><a class="btn sec" href="#/agenda">Agenda de visitas</a></div>`;
     }
   });
@@ -151,5 +152,5 @@ const App = (() => {
     }
   }
   return { $, esc, moeda, data, dataHora, hoje, diasDesde, get cfg() { return cfg; }, setCfg, carregarCfg, aplicarTema,
-    toast, dialogo, confirmar, formulario, rota, ir, provedoresLembrete, pedirPersistencia, iniciar };
+    toast, dialogo, confirmar, formulario, rota, ir, provedoresLembrete, blocosInicio, pedirPersistencia, iniciar };
 })();

@@ -28,6 +28,9 @@ const Srv = (() => {
     return sid;
   }
 
+  // mantém a situação do pedido de origem em dia com o serviço (concluir → Concluído; reabrir → Aprovado)
+  const sitPedido = async (s, st) => { if (!s.orcamentoId) return; const o = await DB.obter('orcamentos', s.orcamentoId); if (o && o.status !== st) { o.status = st; await DB.salvar('orcamentos', o); } };
+
   // ---------- lista
   let filtro = 'andamento';
   async function lista(el) {
@@ -99,10 +102,10 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
         const r = await formulario('Concluir serviço', [{ nome: 'dataConclusao', rotulo: 'Data de conclusão', tipo: 'date', padrao: hoje(), obrig: true }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number', padrao: s.garantiaDias ?? App.cfg.garantiaDias ?? 0 }]);
         if (!r) return; Object.assign(s, r, { status: 'concluido', garantiaAte: r.garantiaDias ? Orc.addDias(r.dataConclusao, r.garantiaDias) : null });
         for (const x of ats) if (x.status !== 'concluida') { x.status = 'concluida'; await DB.salvar('atividades', x); }
-        await DB.salvar('servicos', s); toast('Serviço concluído.'); App.ir();
+        await DB.salvar('servicos', s); await sitPedido(s, 'concluido'); toast(s.orcamentoId ? 'Serviço concluído. O pedido passou para “Concluído”.' : 'Serviço concluído.'); App.ir();
       }
       else if (a === 'cancelar' && await confirmar('Cancelar este serviço?', 'Cancelar serviço', true)) { s.status = 'cancelado'; s.dataCancelamento = hoje(); await DB.salvar('servicos', s); App.ir(); }
-      else if (a === 'reabrir') { Object.assign(s, { status: 'andamento', dataConclusao: null, garantiaAte: null, dataCancelamento: null }); await DB.salvar('servicos', s); App.ir(); }
+      else if (a === 'reabrir') { Object.assign(s, { status: 'andamento', dataConclusao: null, garantiaAte: null, dataCancelamento: null }); await DB.salvar('servicos', s); await sitPedido(s, 'aprovado'); App.ir(); }
       else if (a === 'editar') {
         const r = await formulario('Editar serviço', [{ nome: 'descricao', rotulo: 'Descrição', obrig: true }, { nome: 'valorTotal', rotulo: 'Valor total (R$)', tipo: 'number', obrig: true }, { nome: 'dataInicio', rotulo: 'Início', tipo: 'date' }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number' }], s);
         if (r) { Object.assign(s, r); if (s.dataConclusao && s.garantiaDias) s.garantiaAte = Orc.addDias(s.dataConclusao, s.garantiaDias); await DB.salvar('servicos', s); App.ir(); }
