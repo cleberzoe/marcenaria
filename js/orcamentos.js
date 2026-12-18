@@ -1,10 +1,10 @@
 // Etapa 4: orçamentos, modelos recorrentes e orçamento simplificado para o cliente.
 const Orc = (() => {
   const { esc, moeda, data, toast, confirmar, formulario, hoje } = App;
-  const STATUS = { rascunho: 'Rascunho', enviado: 'Enviado ao cliente', aprovado: 'Aprovado pelo cliente', concluido: 'Concluído', recusado: 'Recusado', expirado: 'Expirado' };
+  const STATUS = { rascunho: 'Orçamento', enviado: 'Enviado ao cliente', aprovado: 'Aprovado pelo cliente', concluido: 'Concluído', recusado: 'Recusado', expirado: 'Expirado' };
   // Progressão visual da situação (cores do infográfico): 4 etapas; recusado/expirado ficam fora do fluxo.
   const FLUXO = ['rascunho', 'enviado', 'aprovado', 'concluido'];
-  const ETAPA = { rascunho: 'Rascunho', enviado: 'Enviado', aprovado: 'Aprovado', concluido: 'Concluído' };
+  const ETAPA = { rascunho: 'Orçamento', enviado: 'Enviado', aprovado: 'Aprovado', concluido: 'Concluído' };
   const SVG = d => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICO = {
     rascunho: SVG('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/>'),
@@ -238,7 +238,7 @@ ${visHtml}
   ${ta('condicoes', 'Outras condições (ex.: 50% de entrada)')}</div>
 <div class="card"><h2>Condições</h2>${inp('garantiaDias', 'Garantia (dias após a conclusão)', 'number')}${ta('obs', 'Observações')}</div>
 <button class="btn" data-a="salvar">Salvar pedido</button>
-${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Ver orçamento para o cliente</a><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button><button class="btn perigo" data-a="del">Excluir pedido</button>` : ''}`;
+${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Enviar orçamento para o cliente</a><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button><button class="btn perigo" data-a="del">Excluir pedido</button>` : ''}`;
       scrollTo(0, y);
     }
 
@@ -323,7 +323,7 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
           ajusteSinal: o.ajusteSinal, ajusteModo: o.ajusteModo, ajusteValor: o.ajusteValor, pagForma: o.pagForma, pagParcelas: o.pagParcelas, atividades: st.ats.map(strip), materiais: st.mats.map(strip) });
         toast('Modelo criado. Veja em Mais → Pedidos recorrentes.');
       }
-      else if (a === 'dup') { if (await confirmar('Criar uma cópia deste pedido como rascunho?', 'Duplicar')) location.hash = '#/orcamento?id=' + await criar(st.o, st.ats, st.mats); }
+      else if (a === 'dup') { if (await confirmar('Criar uma cópia deste pedido (situação Orçamento)?', 'Duplicar')) location.hash = '#/orcamento?id=' + await criar(st.o, st.ats, st.mats); }
       else if (a === 'del') {
         if (st.o.servicoId) return toast('Este pedido já virou serviço e não pode ser excluído.');
         const rr = await recsDoPedido(st.o);
@@ -376,7 +376,7 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
       const row = e.target.closest('[data-id]'); if (!row) return;
       const m = ms.find(x => x.id == row.dataset.id);
       const v = await Cad.ficha(m.nome, `<p>${esc(nome[m.clienteId] || '')}<br>A cada ${m.periodoQtd} ${m.periodoUn}. Próxima: <b>${data(m.proxima)}</b></p><p>${m.atividades.length} serviço(s), ${m.materiais.length} material(is).</p>`,
-        [['gerar', 'Gerar pedido (rascunho)', ''], ['adiar', 'Adiar 7 dias', 'sec'], ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']]);
+        [['gerar', 'Gerar pedido (situação Orçamento)', ''], ['adiar', 'Adiar 7 dias', 'sec'], ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']]);
       if (v === 'gerar') {
         const { clienteId, descricao, fornecedor, garantiaDias, condicoes, obs, ajusteSinal, ajusteModo, ajusteValor, pagForma, pagParcelas } = m;
         const novoId = await criar({ clienteId, descricao, fornecedor, garantiaDias, condicoes, obs, ajusteSinal, ajusteModo, ajusteValor, pagForma, pagParcelas, modeloOrigemId: m.id }, m.atividades, m.materiais);
