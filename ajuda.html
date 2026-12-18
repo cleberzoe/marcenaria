@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ajuda · Gestão de Marcenaria</title>
+<meta name="theme-color" content="#2F5D50">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<script>try{var t=localStorage.getItem('tema')||'auto';var e=t==='escuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.tema=e?'escuro':'claro'}catch(_){}</script>
+<style>
+:root{--bg:#F2F4F1;--sup:#fff;--tx:#1B2420;--mudo:#5D6B64;--prim:#2F5D50;--ptx:#fff;--ac:#B8892B;--bd:#D5DDD8;--perigo:#B3382C;--ok:#2E7D4F;--avbg:#FBF1D6;--aviso:#8A5F00;--info:#E8F1EE;
+ --s-rascunho:#3FA7D6;--s-enviado:#E89B1C;--s-aprovado:#D92F66;--s-execucao:#2E9E6B;--s-concluido:#7A2A6E;--c-prox:#2B6CB0;--c-hoje:#B45F06;--c-real:#2E7D4F;--c-canc:#B3382C;--c-atr:#8B3FA0}
+html[data-tema=escuro]{--bg:#111815;--sup:#1B2622;--tx:#E6EDE9;--mudo:#95A59D;--prim:#6FB59F;--ptx:#0E1713;--ac:#D9A94A;--bd:#2C3A34;--perigo:#E27B6E;--ok:#6FC08F;--avbg:#2E2711;--aviso:#E0B34F;--info:#1F2E29;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:150px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--prim)}
+.topo{position:sticky;top:0;z-index:10;background:var(--prim);color:var(--ptx);padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.topo-l{display:flex;align-items:center;gap:10px;max-width:1100px;margin:0 auto}
+.topo h1{margin:0;font-size:1.25rem;font-weight:800;flex:1}
+.voltar{color:var(--ptx);text-decoration:none;font-weight:700;font-size:.9rem;border:2px solid currentColor;border-radius:99px;padding:6px 14px;white-space:nowrap}
+.busca{max-width:1100px;margin:10px auto 0;position:relative}
+.busca input{width:100%;min-height:50px;border:0;border-radius:12px;padding:10px 44px 10px 46px;font:inherit;background:var(--sup);color:var(--tx);box-shadow:0 1px 0 rgba(0,0,0,.05)}
+.busca input:focus{outline:3px solid var(--ac)}
+.busca svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--mudo)}
+.busca button{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:var(--mudo);font-size:1.3rem;cursor:pointer}
+.busca input::-webkit-search-cancel-button{display:none}
+.layout>*{min-width:0}
+.res{max-width:1100px;margin:6px auto 0;font-size:.85rem;min-height:1.2em;opacity:.9}
+.layout{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:24px}
+@media (min-width:900px){.layout{grid-template-columns:270px 1fr}.indice{position:sticky;top:160px;max-height:calc(100vh - 180px);overflow:auto}}
+.indice{background:var(--sup);border:1px solid var(--bd);border-radius:14px;padding:14px;align-self:start}
+.indice h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mudo);margin:0 0 8px}
+.indice ol{list-style:none;margin:0;padding:0;counter-reset:i}
+.indice li a{display:flex;gap:10px;align-items:center;padding:7px 8px;border-radius:8px;text-decoration:none;color:var(--tx);font-size:.93rem;font-weight:600}
+.indice li a:hover,.indice li a.on{background:var(--info);color:var(--prim)}
+.indice li a span{font-size:1.1rem;width:24px;text-align:center}
+.indice li.vz{display:none}
+@media (max-width:899px){.indice details>summary{font-weight:800;cursor:pointer;list-style:none;display:flex;justify-content:space-between}.indice details>summary::after{content:"▾"}.indice details[open]>summary::after{content:"▴"}.indice ol{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-top:10px}.indice li a{font-size:.85rem;padding:8px 6px}}
+@media (min-width:900px){.indice details{display:none}}
+@media (max-width:899px){.indice>h2,.indice>ol{display:none}}
+.hero{background:linear-gradient(135deg,var(--prim),color-mix(in srgb,var(--prim) 70%,var(--ac)));color:var(--ptx);border-radius:16px;padding:22px}
+.hero h2{margin:0 0 6px;font-size:1.45rem}.hero p{margin:0;opacity:.95}
+.atalhos{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.atalhos a{background:rgba(255,255,255,.18);color:var(--ptx);text-decoration:none;padding:6px 12px;border-radius:99px;font-size:.85rem;font-weight:700}
+html[data-tema=escuro] .atalhos a{background:rgba(0,0,0,.18)}
+section.cap{margin-top:28px}
+section.cap>h2{display:flex;align-items:center;gap:10px;font-size:1.35rem;margin:0 0 4px}
+section.cap>h2 .ic{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--info);font-size:1.3rem}
+section.cap>p.sub{color:var(--mudo);margin:0 0 12px}
+.topico{background:var(--sup);border:1px solid var(--bd);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.topico h3{margin:0 0 6px;font-size:1.08rem}
+.topico p{margin:6px 0}
+.topico ol,.topico ul{margin:6px 0;padding-left:22px}.topico li{margin-bottom:4px}
+.caminho{display:inline-block;font-size:.8rem;font-weight:700;color:var(--prim);background:var(--info);border-radius:6px;padding:1px 8px;margin-bottom:4px}
+.dica,.aviso{border-radius:10px;padding:10px 12px;margin:10px 0 4px;font-size:.93rem}
+.dica{background:var(--info);border-left:5px solid var(--prim)}
+.aviso{background:var(--avbg);color:var(--aviso);border-left:5px solid var(--ac);font-weight:600}
+.dica b:first-child,.aviso b:first-child{display:block}
+kbd,.bt{display:inline-block;font:700 .85em system-ui,sans-serif;border:1.5px solid var(--prim);color:var(--prim);border-radius:7px;padding:0 6px}
+.etq{display:inline-block;font-size:.75rem;font-weight:800;padding:1px 9px;border-radius:99px;border:1.5px solid currentColor;white-space:nowrap}
+.fluxo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.fluxo i{font-style:normal;color:var(--mudo)}
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin:8px 0}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}th{color:var(--mudo);font-size:.8rem;text-transform:uppercase;letter-spacing:.03em}
+mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
+.topico.vz,section.cap.vz{display:none}
+.nada{display:none;text-align:center;color:var(--mudo);padding:40px 10px}
+.nada.on{display:block}
+.rodape{color:var(--mudo);font-size:.85rem;text-align:center;padding:30px 10px calc(30px + env(safe-area-inset-bottom))}
+.subir{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:48px;height:48px;border-radius:50%;border:0;background:var(--prim);color:var(--ptx);font-size:1.3rem;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;opacity:0;pointer-events:none;transition:.2s}
+.subir.on{opacity:1;pointer-events:auto}
+@media print{.topo,.indice,.subir,.atalhos{display:none}.layout{display:block}.topico{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="topo-l"><h1>Ajuda do sistema</h1><a class="voltar" href="./#/mais">← Voltar ao app</a></div>
+  <div class="busca" role="search">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input id="q" type="search" placeholder="Buscar por assunto: pagamento, foto, backup…" aria-label="Buscar na ajuda" autocomplete="off">
+    <button id="limpar" type="button" aria-label="Limpar busca" hidden>×</button>
+  </div>
+  <div class="res" id="res" aria-live="polite"></div>
+</header>
+
+<div class="layout">
+<nav class="indice" aria-label="Índice">
+  <details id="indDet"><summary>Índice dos assuntos</summary></details>
+  <h2>Índice</h2>
+  <ol id="ind"></ol>
+</nav>
+
+<main id="conteudo">
+<div class="hero">
+  <h2>Como usar o sistema</h2>
+  <p>Este manual explica cada tela e cada opção do app de gestão da marcenaria. Use a busca acima ou o índice para ir direto ao assunto.</p>
+  <div class="atalhos"><a href="#comecar">Primeiros passos</a><a href="#pedidos">Criar um pedido</a><a href="#pag-pedido">Registrar pagamento</a><a href="#agenda">Agendar visita</a><a href="#backup">Fazer backup</a></div>
+</div>
+
+<!-- ============ PRIMEIROS PASSOS ============ -->
+<section class="cap" id="comecar" data-ic="🚀" data-t="Primeiros passos">
+<h2><span class="ic">🚀</span>Primeiros passos</h2><p class="sub">Instalação, organização das telas e o que configurar primeiro.</p>
+<article class="topico" id="instalar"><h3>Instalar o app no celular</h3>
+<p>O sistema é um aplicativo web (PWA): abre pelo navegador e, depois de instalado, funciona <b>sem internet</b>. Todos os dados ficam guardados no próprio aparelho.</p>
+<ol><li>Abra o endereço do sistema no Chrome, com internet.</li><li>Toque no menu <kbd>⋮</kbd> e depois em <kbd>Instalar app</kbd> (ou <kbd>Adicionar à tela inicial</kbd>).</li><li>A partir daí, abra sempre pelo ícone da tela inicial do celular.</li></ol>
+<div class="dica"><b>Confira a proteção dos dados</b>Em <span class="bt">Mais → Configurações → Sistema</span>, “Armazenamento protegido” deve mostrar <b>Sim</b>. Isso evita que o celular apague os dados para liberar espaço.</div></article>
+<article class="topico" id="menu"><h3>Menu inferior e navegação</h3>
+<p>A barra no rodapé leva às telas mais usadas:</p>
+<table><tr><th>Botão</th><th>O que abre</th></tr>
+<tr><td>🏠 Início</td><td>Lembretes do dia, pedidos em aberto (por prioridade) e atalhos.</td></tr>
+<tr><td>📋 Pedidos</td><td>Todos os orçamentos e pedidos, com filtro por situação.</td></tr>
+<tr><td>🔨 Serviços</td><td>Serviços em andamento, concluídos e cancelados, inclusive os avulsos.</td></tr>
+<tr><td>📅 Agenda</td><td>Calendário e listas de visitas.</td></tr>
+<tr><td>💰 Financeiro</td><td>Recebimentos, pagamentos a terceiros e despesas por período e forma de pagamento.</td></tr>
+<tr><td>☰ Mais</td><td>Cadastros, compras, despesas, relatórios, configurações e esta ajuda.</td></tr></table></article>
+<article class="topico" id="config-inicial"><h3>O que configurar primeiro</h3>
+<ol><li><b>Dados da empresa</b>: nome, telefone, logotipo e rodapé do orçamento (<span class="bt">Mais → Configurações → Dados da empresa</span>).</li>
+<li><b>Pedidos e terceirização</b>: percentual padrão do terceirizado, validade do orçamento e garantia.</li>
+<li><b>Cadastros</b>: clientes, terceirizados, auxiliares, materiais e fornecedores. Também dá para cadastrar na hora, de dentro do pedido.</li>
+<li><b>Backup</b>: faça o primeiro backup logo depois de cadastrar os dados.</li></ol></article>
+<article class="topico" id="salvamento"><h3>Salvamento automático</h3>
+<p>Na tela do pedido, tudo é salvo automaticamente assim que o cliente é escolhido. O botão <kbd>Salvar pedido</kbd> serve só para confirmar. Nos demais cadastros, use <kbd>Salvar</kbd> no formulário.</p></article>
+</section>
+
+<!-- ============ INÍCIO ============ -->
+<section class="cap" id="inicio" data-ic="🏠" data-t="Tela inicial">
+<h2><span class="ic">🏠</span>Tela inicial</h2><p class="sub">O resumo do dia: avisos, pedidos em aberto e prioridades.</p>
+<article class="topico" id="lembretes"><h3>Lembretes automáticos</h3>
+<p>O sistema avisa, em quadros amarelos, sobre:</p>
+<ul><li>visitas atrasadas, de hoje e de amanhã;</li><li>orçamentos enviados que vencem nos próximos 3 dias;</li><li>pedidos recorrentes que estão chegando;</li><li>parcelas a receber vencidas ou vencendo;</li><li>prazos de atividades e garantias que estão terminando;</li><li>compras pagas cujo material ainda não foi marcado como recebido;</li><li>backup atrasado.</li></ul>
+<p>Cada aviso tem um link para abrir direto o item.</p></article>
+<article class="topico" id="prioridade"><h3>Pedidos em aberto e prioridade</h3>
+<p>O quadro <b>Pedidos em aberto</b> mostra os pedidos nas situações Orçamento, Enviado, Aprovado e Em execução, ordenados pela <b>prioridade</b>: Urgente, Alta, Normal e Baixa.</p>
+<ol><li>Toque na estrela (<span class="bt">☆ Normal</span>) do pedido.</li><li>Escolha a nova prioridade. A lista se reorganiza na hora.</li></ol>
+<p>A prioridade também pode ser trocada dentro do pedido, no campo <b>Prioridade</b>.</p></article>
+</section>
+
+<!-- ============ PEDIDOS ============ -->
+<section class="cap" id="pedidos" data-ic="📋" data-t="Pedidos e orçamentos">
+<h2><span class="ic">📋</span>Pedidos e orçamentos</h2><p class="sub">Um orçamento é um pedido na situação “Orçamento”. Ele evolui até virar serviço e ser concluído.</p>
+<article class="topico" id="novo-pedido"><h3>Criar um pedido</h3><span class="caminho">Pedidos → Novo pedido</span>
+<ol><li>Escolha o <b>cliente</b> (ou toque em <kbd>+ Novo cliente</kbd>). O pedido recebe um número (ex.: 202612-001) e passa a ser salvo sozinho.</li>
+<li>Preencha a <b>descrição do trabalho</b>, a data e a validade (calculada pela configuração).</li>
+<li>Adicione os <b>serviços</b> e os <b>materiais</b>, aplique desconto ou acréscimo e confira o total.</li>
+<li>Combine a forma de pagamento e envie o orçamento ao cliente.</li></ol>
+<div class="dica"><b>Atalho pelo cliente</b>Na tela “Tudo do cliente”, o botão <kbd>+ Novo pedido para este cliente</kbd> já abre o pedido com o cliente escolhido.</div></article>
+<article class="topico" id="situacoes"><h3>Situações do pedido e barra de progresso</h3>
+<p>A barra colorida no pedido mostra em que etapa ele está. <b>Toque numa etapa</b> para mudar a situação.</p>
+<div class="fluxo"><span class="etq" style="color:var(--s-rascunho)">01 Orçamento</span><i>→</i><span class="etq" style="color:var(--s-enviado)">02 Enviado</span><i>→</i><span class="etq" style="color:var(--s-aprovado)">03 Aprovado</span><i>→</i><span class="etq" style="color:var(--s-execucao)">04 Em execução</span><i>→</i><span class="etq" style="color:var(--s-concluido)">05 Concluído</span></div>
+<table><tr><th>Situação</th><th>Quando usar / o que acontece</th></tr>
+<tr><td>Orçamento</td><td>Ainda em montagem, não enviado.</td></tr>
+<tr><td>Enviado ao cliente</td><td>Muda sozinho ao enviar pelo WhatsApp ou imprimir o orçamento. Se passar da validade, vira <b>Expirado</b>.</td></tr>
+<tr><td>Aprovado pelo cliente</td><td>O sistema pergunta se deve <b>criar o serviço</b>. Os pagamentos já lançados passam para o serviço.</td></tr>
+<tr><td>Em execução</td><td>Muda sozinho quando uma atividade do serviço é iniciada ou concluída.</td></tr>
+<tr><td>Concluído</td><td>Muda sozinho quando o serviço é concluído.</td></tr>
+<tr><td>Recusado / Expirado</td><td>Ficam fora do fluxo. Toque numa etapa para retomar.</td></tr>
+<tr><td>Cancelado</td><td>Resultado de “Excluir pedido”. Veja <a href="#excluir-pedido">Excluir, restaurar e excluir definitivamente</a>.</td></tr></table>
+<p>As mesmas cores aparecem na lista de Pedidos e na tela inicial.</p></article>
+<article class="topico" id="servicos-pedido"><h3>Serviços do pedido (mão de obra)</h3>
+<ol><li>No cartão <b>Serviços</b>, toque em <kbd>+ Adicionar serviço</kbd>.</li><li>Informe a descrição, o tipo e o <b>valor cobrado do cliente</b>.</li>
+<li>Escolha quem executa: você, um auxiliar ou um <b>terceirizado</b>.</li></ol>
+<p><b>Terceirizado:</b> marque “Este serviço será executado por TERCEIRIZADO”, escolha a pessoa (ou cadastre na hora) e defina o repasse: o percentual padrão do sistema, outro percentual ou um valor fixo. A situação com o terceirizado (Enviado, Aprovado…) também é registrada.</p>
+<p><b>Auxiliar:</b> é possível informar o valor combinado com ele.</p>
+<p>Os totais mostram o repasse aos terceirizados e quanto fica com você.</p></article>
+<article class="topico" id="fotos-local"><h3>Fotos do local onde será executado</h3>
+<ol><li>Toque num serviço já adicionado ao pedido.</li><li>Toque em <kbd>📷 Adicionar fotos</kbd> e tire a foto ou escolha da galeria. Pode escolher várias de uma vez.</li><li>Para apagar uma foto, toque no <kbd>×</kbd> vermelho dela.</li></ol>
+<p>As fotos aparecem em miniatura na linha do serviço. Elas vão junto quando o pedido vira serviço e aparecem na <b>OS interna</b> e na <b>OS do terceirizado</b>.</p>
+<div class="dica"><b>Tamanho das fotos</b>As fotos são reduzidas automaticamente para ocupar pouco espaço, mas entram no backup, que fica maior.</div></article>
+<article class="topico" id="materiais-pedido"><h3>Materiais do pedido e fotos dos materiais</h3>
+<ul><li><b>Materiais fornecidos por:</b> Marceneiro (entra no total), Cliente (só lista) ou Não se aplica.</li>
+<li><kbd>+ Item</kbd> cria um material digitado. <kbd>+ Do catálogo</kbd> usa um material cadastrado, com o último preço e as fotos dele.</li>
+<li><kbd>Pesquisar preço</kbd> abre os sites de pesquisa. Depois você pode registrar o preço encontrado como cotação.</li>
+<li><b>Fotos do material:</b> toque no material e depois em <kbd>📷 Adicionar fotos</kbd>. Elas aparecem no <b>orçamento enviado ao cliente</b>.</li></ul></article>
+<article class="topico" id="desconto"><h3>Desconto ou acréscimo</h3><p>Escolha Desconto ou Acréscimo, em R$ ou em %, e informe o valor. O total é recalculado na hora.</p></article>
+<article class="topico" id="pag-pedido"><h3>Pagamentos do pedido</h3>
+<p>Um pedido pode ser pago mesmo antes de virar serviço (ex.: entrada).</p>
+<ol><li>No cartão <b>Pagamentos do pedido</b>, toque em <kbd>+ Registrar pagamento</kbd>.</li>
+<li>Escolha a forma: <b>Dinheiro</b>, <b>Pix</b>, <b>Cartão</b> ou Outros.</li>
+<li>Se for Cartão, escolha <b>Débito</b> ou <b>Crédito</b>. No crédito, informe o <b>número de parcelas</b>.</li>
+<li>Marque “Já recebido” (com data) ou “Previsto” (com vencimento).</li></ol>
+<p>O cartão mostra o total, o já recebido, o previsto e o saldo. A etiqueta indica <span class="etq" style="color:var(--mudo)">Sem pagamento</span>, <span class="etq" style="color:var(--aviso)">Parcial</span> ou <span class="etq" style="color:var(--ok)">Pago</span>. Toque num pagamento para registrar como recebido, editar ou excluir.</p></article>
+<article class="topico" id="forma-combinada"><h3>Forma de pagamento combinada e parcelas no cartão</h3>
+<p>No cartão <b>Forma de pagamento combinada</b> fica registrado o que foi combinado com o cliente. Isso aparece no orçamento enviado. No <b>crédito</b>, informe as parcelas e, se houver juros da maquininha, o valor total no cartão. O sistema mostra o valor de cada parcela e o acréscimo.</p></article>
+<article class="topico" id="visitas-pedido"><h3>Visitas do cliente dentro do pedido</h3>
+<p>O cartão <b>Visitas do cliente</b> permite <kbd>+ Agendar visita</kbd> e mostra as agendadas, o histórico das realizadas e as canceladas daquele cliente. Elas são as mesmas da <a href="#agenda">Agenda</a>.</p></article>
+<article class="topico" id="enviar-orcamento"><h3>Enviar orçamento para o cliente</h3><span class="caminho">Pedido → Enviar orçamento para o cliente</span>
+<p>Mostra o orçamento sem nenhum dado interno (repasses e custos), com logotipo, serviços, materiais, fotos dos materiais, total, validade, forma de pagamento, garantia e rodapé.</p>
+<ul><li><kbd>Enviar pelo WhatsApp</kbd>: monta a mensagem com o resumo.</li><li><kbd>Imprimir / salvar como PDF</kbd>: gera o PDF com as fotos.</li></ul>
+<p>Ao usar uma das duas opções, um pedido em “Orçamento” passa para “Enviado ao cliente”.</p></article>
+<article class="topico" id="outras-acoes-pedido"><h3>Duplicar, modelo recorrente e ver serviço</h3>
+<ul><li><kbd>Duplicar</kbd>: cria uma cópia na situação Orçamento.</li><li><kbd>Salvar como modelo recorrente</kbd>: veja <a href="#recorrentes">Pedidos recorrentes</a>.</li><li><kbd>Ver serviço</kbd>: aparece depois que o pedido foi aprovado.</li><li><kbd>Ver tudo do cliente</kbd>: abre o histórico completo do cliente.</li></ul></article>
+<article class="topico" id="excluir-pedido"><h3>Excluir, restaurar e excluir definitivamente</h3>
+<ol><li><kbd>Excluir pedido</kbd> não apaga: marca o pedido como <b>Cancelado</b>. Ele some da lista e só aparece ao filtrar por “Cancelado”.</li>
+<li>Abrindo um pedido cancelado aparecem <kbd>Restaurar pedido</kbd> (volta à situação anterior) e <kbd>Excluir definitivamente</kbd>.</li></ol>
+<div class="aviso"><b>Atenção</b>“Excluir definitivamente” apaga o pedido e os pagamentos dele e não pode ser desfeito. Um pedido com serviço ativo precisa que o serviço seja cancelado antes.</div></article>
+<article class="topico" id="lista-pedidos"><h3>Lista de pedidos e filtro</h3><p>Cada pedido mostra número, cliente, situação (com cor e mini barra de progresso), prioridade, valor e situação do pagamento. Use o filtro para ver só uma situação. “Todas as situações” não inclui os cancelados.</p></article>
+</section>
+
+<!-- ============ SERVIÇOS ============ -->
+<section class="cap" id="servicos" data-ic="🔨" data-t="Serviços">
+<h2><span class="ic">🔨</span>Serviços</h2><p class="sub">O trabalho em execução: atividades, ordens de serviço, conclusão e garantia.</p>
+<article class="topico" id="servico-de-pedido"><h3>Serviço criado a partir de um pedido</h3><p>Ao aprovar um pedido, o sistema copia os serviços (como <b>atividades</b>), os materiais, o valor, a forma de pagamento e as fotos para um novo serviço com o mesmo número.</p></article>
+<article class="topico" id="servico-avulso"><h3>Novo serviço avulso</h3><span class="caminho">Serviços → Novo serviço avulso</span>
+<p>Para trabalhos que não passaram por orçamento. Informe cliente, descrição, valor total, início e garantia. Depois adicione as atividades.</p></article>
+<article class="topico" id="atividades"><h3>Atividades</h3>
+<p>Toque numa atividade para <kbd>Iniciar atividade</kbd>, <kbd>Marcar como concluída</kbd>, reabrir, editar, excluir ou <b>adicionar fotos do local</b>. Atividades terceirizadas aparecem num bloco destacado, com o repasse.</p></article>
+<article class="topico" id="os"><h3>Ordens de serviço (OS)</h3>
+<ul><li><b>OS interna</b>: todas as atividades, executores, valores, repasses, materiais e fotos do local, com campos de assinatura.</li>
+<li><b>OS do terceirizado</b>: mostra só o que ele vai receber (nunca o valor cobrado do cliente), o endereço, a localização do Maps e as fotos. <kbd>Enviar pelo WhatsApp</kbd> marca as atividades como “Enviado ao terceirizado”.</li></ul>
+<p>Em Configurações dá para escolher se o telefone do cliente aparece na OS do terceirizado.</p></article>
+<article class="topico" id="concluir"><h3>Concluir, cancelar e reabrir</h3>
+<p><kbd>Concluir serviço</kbd> pede a data e a garantia. Todas as atividades são concluídas, a garantia passa a contar e o pedido de origem vira “Concluído”. <kbd>Cancelar serviço</kbd> e <kbd>Reabrir serviço</kbd> desfazem esses estados.</p></article>
+<article class="topico" id="fin-servico"><h3>Financeiro do serviço e custo real</h3><span class="caminho">Serviço → Financeiro do serviço</span>
+<ul><li><b>Recebimentos</b>: registrar, gerar parcelas previstas, marcar como recebido.</li>
+<li><b>Repasses a terceirizados e pagamentos a auxiliares</b>: toque na pessoa para registrar o pagamento (também com débito/crédito e parcelas).</li>
+<li><b>Custo real e lucro</b>: valor do serviço menos repasses e despesas lançadas no serviço, com a margem.</li></ul></article>
+<article class="topico" id="comprar-servico"><h3>Comprar materiais para o serviço</h3><p>O botão <kbd>Comprar materiais (cotar com fornecedores)</kbd> abre uma nova compra já com os materiais do serviço. Veja <a href="#compras">Compras</a>.</p></article>
+</section>
+
+<!-- ============ AGENDA ============ -->
+<section class="cap" id="agenda" data-ic="📅" data-t="Agenda de visitas">
+<h2><span class="ic">📅</span>Agenda de visitas</h2><p class="sub">Calendário e histórico de visitas, com cores por situação.</p>
+<article class="topico" id="nova-visita"><h3>Agendar uma visita</h3>
+<p>Use <kbd>Nova visita</kbd> na Agenda, <kbd>+ Agendar visita</kbd> no pedido, <kbd>Agendar visita</kbd> no serviço ou o botão na tela do cliente. Informe cliente, data, hora, endereço (vazio = endereço do cliente), observações e, se quiser, o serviço.</p></article>
+<article class="topico" id="cores-agenda"><h3>Cores e listas</h3>
+<div class="fluxo"><span class="etq" style="color:var(--c-prox)">Próxima</span><span class="etq" style="color:var(--c-hoje)">Hoje</span><span class="etq" style="color:var(--c-atr)">Atrasada</span><span class="etq" style="color:var(--c-real)">Realizada</span><span class="etq" style="color:var(--c-canc)">Cancelada</span></div>
+<p>Os botões no topo alternam entre <b>Calendário</b>, <b>Próximas</b>, <b>Hoje</b>, <b>Realizadas</b> e <b>Canceladas</b>, com a quantidade de cada uma.</p></article>
+<article class="topico" id="calendario"><h3>Calendário</h3><p>Cada dia mostra pontinhos coloridos com as visitas. Toque no dia para ver a lista dele. Use ‹ › para trocar o mês, <kbd>Ir para hoje</kbd> para voltar e <kbd>+ Nova visita neste dia</kbd> para agendar direto.</p></article>
+<article class="topico" id="acoes-visita"><h3>Ações da visita</h3><p>Toque na visita para <kbd>Marcar como realizada</kbd>, <kbd>Cancelar visita</kbd>, reagendar, editar, excluir, <kbd>📍 Abrir no Google Maps</kbd> (usa a localização salva do cliente) ou <kbd>Chamar no WhatsApp</kbd>.</p></article>
+</section>
+
+<!-- ============ FINANCEIRO ============ -->
+<section class="cap" id="financeiro" data-ic="💰" data-t="Financeiro">
+<h2><span class="ic">💰</span>Financeiro</h2><p class="sub">Entradas e saídas por período e por forma de pagamento.</p>
+<article class="topico" id="periodo"><h3>Escolher o período</h3><p>No topo, escolha <b>Mês</b> (padrão: mês atual, com ‹ › para navegar), <b>Ano</b> ou <b>Entre datas</b>. <kbd>Voltar ao mês atual</kbd> desfaz a escolha. O mesmo seletor é usado nos Relatórios.</p></article>
+<article class="topico" id="movimento"><h3>Movimento do período</h3><p>Mostra o recebido de <b>pedidos</b> e de <b>serviços avulsos</b>, o pago a terceirizados e auxiliares, as despesas e o saldo do período.</p></article>
+<article class="topico" id="por-forma"><h3>Por forma de pagamento</h3><p>Os quadros <b>Recebido por forma</b>, <b>Pago a TERCEIRIZADOS por forma</b>, auxiliares e despesas separam os valores em Dinheiro, Pix, Cartão de débito, Cartão de crédito, Boleto e Outros. Toque numa forma para ver os lançamentos e, em cada lançamento, para abrir o pedido ou serviço.</p></article>
+<article class="topico" id="pendencias"><h3>Pendências</h3><p>Independente do período: saldo a receber dos serviços, parcelas vencidas, recebimentos previstos e o que falta repassar a terceirizados e auxiliares.</p></article>
+</section>
+
+<!-- ============ DESPESAS ============ -->
+<section class="cap" id="despesas" data-ic="🧾" data-t="Despesas">
+<h2><span class="ic">🧾</span>Despesas</h2><p class="sub">Gastos da oficina e custos diretos dos serviços.</p>
+<article class="topico" id="nova-despesa"><h3>Lançar uma despesa</h3><span class="caminho">Mais → Despesas → + Nova despesa</span>
+<p>Informe descrição, valor, data, categoria, forma de pagamento e, se for custo de um trabalho, o <b>serviço</b>. Sem serviço, ela é uma despesa geral da oficina. Marque “Despesa fixa mensal” para aluguel, luz etc.</p>
+<p><kbd>Copiar despesas fixas do mês anterior</kbd> repete as fixas no mês atual. As compras registradas entram aqui automaticamente.</p></article>
+</section>
+
+<!-- ============ RELATÓRIOS ============ -->
+<section class="cap" id="relatorios" data-ic="📊" data-t="Relatórios">
+<h2><span class="ic">📊</span>Relatórios</h2><p class="sub">Sintético (resumo) ou Analítico (detalhado), em qualquer período.</p>
+<article class="topico" id="sintetico"><h3>Relatório sintético</h3><p>Só os totais: pedidos criados por situação, serviços prestados, concluídos e cancelados, visitas, recebido por origem e por forma, pagamentos, despesas por categoria e o <b>lucro real</b> do período.</p></article>
+<article class="topico" id="analitico"><h3>Relatório analítico</h3><p>Os mesmos totais e, abaixo, cada lançamento: lista de pedidos, serviços com quem executou cada atividade, recebimentos agrupados por forma, pagamentos, despesas, lucro de cada serviço concluído e visitas.</p></article>
+<article class="topico" id="pdf"><h3>Imprimir ou salvar em PDF</h3><p>Escolha o tipo e o período e toque em <kbd>Imprimir / salvar como PDF</kbd>. No celular, escolha “Salvar como PDF” na impressora.</p></article>
+</section>
+
+<!-- ============ CLIENTES ============ -->
+<section class="cap" id="clientes" data-ic="👥" data-t="Clientes">
+<h2><span class="ic">👥</span>Clientes</h2><p class="sub">Cadastro, localização e histórico completo de cada cliente.</p>
+<article class="topico" id="cad-cliente"><h3>Cadastrar cliente</h3><span class="caminho">Mais → Clientes → Novo cliente</span><p>Nome, telefone/WhatsApp, endereço, <b>localização no Google Maps</b>, CPF/CNPJ e observações. Use a busca para encontrar pelo nome, telefone ou endereço.</p></article>
+<article class="topico" id="maps"><h3>Localização no Google Maps</h3>
+<ol><li>No Google Maps, abra o local, toque em <kbd>Compartilhar</kbd> e copie o link.</li><li>Cole no campo “Localização no Google Maps” do cliente. Também aceita coordenadas, como -23.55,-46.63.</li></ol>
+<p>Estando na casa do cliente, use <kbd>📍 Salvar minha localização atual como local do cliente</kbd> na tela do cliente (o celular pede permissão de localização). O botão de mapa do cliente, das visitas e a OS do terceirizado passam a usar essa localização.</p></article>
+<article class="topico" id="tudo-cliente"><h3>Tudo do cliente</h3><span class="caminho">Clientes → tocar no cliente → Ver tudo do cliente</span><p>Mostra o valor contratado, o recebido e o saldo em aberto, com abas de <b>Pedidos</b>, <b>Serviços</b>, <b>Visitas</b> (com histórico) e <b>Pagamentos</b> (com a forma). Daqui dá para criar um pedido, agendar visita, chamar no WhatsApp e abrir o mapa.</p></article>
+<article class="topico" id="excluir-cliente"><h3>Excluir cliente</h3><p>Só é possível excluir um cliente sem pedidos, serviços ou visitas, para não perder o histórico.</p></article>
+</section>
+
+<!-- ============ EQUIPE ============ -->
+<section class="cap" id="equipe" data-ic="🧑‍🔧" data-t="Terceirizados e auxiliares">
+<h2><span class="ic">🧑‍🔧</span>Terceirizados e auxiliares</h2><p class="sub">Quem executa os trabalhos com você.</p>
+<article class="topico" id="terceirizados"><h3>Terceirizados</h3><span class="caminho">Mais → Terceirizados</span><p>Profissionais que recebem um <b>repasse</b> pelo serviço: nome, telefone, especialidade, chave Pix e observações. O repasse padrão é o percentual definido em Configurações e pode ser trocado em cada serviço. Quem já tem histórico não pode ser excluído: desmarque “Ativo”.</p></article>
+<article class="topico" id="auxiliares"><h3>Auxiliares</h3><span class="caminho">Mais → Auxiliares</span><p>Ajudantes pagos por diária, hora ou atividade, com valor padrão opcional. “Eu (dono)” é fixo e representa você.</p></article>
+</section>
+
+<!-- ============ MATERIAIS E COMPRAS ============ -->
+<section class="cap" id="compras" data-ic="🪵" data-t="Materiais, fornecedores e compras">
+<h2><span class="ic">🪵</span>Materiais, fornecedores e compras</h2><p class="sub">Catálogo de materiais, cotações de preço e compras com fornecedores.</p>
+<article class="topico" id="catalogo"><h3>Catálogo de materiais e cotações</h3><span class="caminho">Mais → Materiais e cotações</span>
+<p>Cada material tem unidade, último preço, histórico de cotações e fotos. Na ficha do material: <kbd>Pesquisar preço</kbd>, <kbd>Registrar cotação</kbd> (com fornecedor, site ou loja) e <kbd>📷 Adicionar foto do material</kbd>. As fotos vão para o pedido quando o material é usado pelo catálogo. <kbd>Editar unidades de medida</kbd> fica no fim da lista.</p></article>
+<article class="topico" id="fornecedores"><h3>Fornecedores</h3><span class="caminho">Mais → Fornecedores</span><p>Nome, contato, telefone, e-mail, o que fornece, endereço, CNPJ, prazo habitual e observações. A ficha mostra quantas compras foram feitas e o total.</p></article>
+<article class="topico" id="nova-compra"><h3>Fazer uma compra com cotação</h3><span class="caminho">Mais → Compras de materiais → Nova compra / cotação</span>
+<ol><li><b>Materiais a comprar</b>: adicione os itens (ou do catálogo). Escolha se a compra é para um serviço ou para o estoque.</li>
+<li><b>Cotações</b>: toque em <kbd>+ Registrar cotação de um fornecedor</kbd> e informe o preço de cada item, o frete e o prazo. Repita para cada fornecedor.</li>
+<li>A <b>tabela comparativa</b> mostra o menor preço em verde. Use <kbd>Escolher o menor preço</kbd> ou toque num fornecedor e em <kbd>Escolher este fornecedor</kbd>.</li>
+<li><kbd>Registrar compra e pagamento</kbd>: informe o valor, a data e a forma (no cartão, débito ou crédito com parcelas).</li>
+<li>Quando o material chegar, toque em <kbd>Marcar material como recebido</kbd>.</li></ol>
+<p>Ao registrar a compra, ela vira uma <b>despesa de material</b> (ligada ao serviço, se houver) e os preços entram no histórico de cotações do catálogo. Sem cotação, use <kbd>Compra direta</kbd>. <kbd>Desfazer compra</kbd> volta para cotação e apaga a despesa.</p></article>
+<article class="topico" id="tipos"><h3>Tipos de serviço</h3><span class="caminho">Mais → Tipos de serviço</span><p>Categorias usadas nos serviços (Fabricação, Montagem, Manutenção…). Um tipo já usado não pode ser excluído.</p></article>
+</section>
+
+<!-- ============ RECORRENTES ============ -->
+<section class="cap" id="recorrentes" data-ic="🔁" data-t="Pedidos recorrentes">
+<h2><span class="ic">🔁</span>Pedidos recorrentes</h2><p class="sub">Para manutenções e trabalhos que se repetem.</p>
+<article class="topico" id="modelo"><h3>Criar e usar um modelo</h3>
+<ol><li>Num pedido, toque em <kbd>Salvar como modelo recorrente</kbd> e informe o nome e o intervalo (dias, meses ou anos).</li>
+<li>Uma semana antes da data, o sistema sugere o pedido na tela inicial e em <span class="bt">Mais → Pedidos recorrentes</span>.</li>
+<li>Toque no modelo e em <kbd>Gerar pedido</kbd>: um novo pedido é criado na situação Orçamento e a próxima data avança. Também dá para adiar 7 dias, editar ou excluir.</li></ol></article>
+</section>
+
+<!-- ============ CONFIGURAÇÕES ============ -->
+<section class="cap" id="configuracoes" data-ic="⚙️" data-t="Configurações">
+<h2><span class="ic">⚙️</span>Configurações</h2><p class="sub">Mais → Configurações.</p>
+<article class="topico" id="cfg-empresa"><h3>Dados da empresa</h3><p>Nome, telefone, logotipo e rodapé do orçamento. Aparecem no orçamento do cliente, nas OS, nos relatórios e no topo da tela inicial.</p></article>
+<article class="topico" id="cfg-pedidos"><h3>Pedidos e terceirização</h3><ul><li><b>Percentual padrão de terceirização</b> e se ele incide só sobre o serviço ou sobre serviço + materiais.</li><li><b>Validade do orçamento</b> (dias) e <b>garantia padrão</b> (dias após a conclusão).</li><li>Mostrar ou não o telefone do cliente na OS do terceirizado.</li></ul></article>
+<article class="topico" id="cfg-sites"><h3>Sites para pesquisar preços</h3><p>Lista de lojas usadas em “Pesquisar preço”. No endereço de busca, escreva <code>{termo}</code> onde entra o nome do material. Cada site pode ser ativado ou desativado.</p></article>
+<article class="topico" id="cfg-aparencia"><h3>Aparência</h3><p>Tema claro, escuro ou automático (igual ao celular).</p></article>
+<article class="topico" id="backup"><h3>Backup (faça toda semana)</h3>
+<ul><li><kbd>Salvar backup no celular</kbd>: gera um arquivo .json na pasta Downloads.</li><li><kbd>Enviar backup</kbd>: compartilha o arquivo por Drive, WhatsApp, e-mail…</li><li><kbd>Restaurar de um arquivo</kbd>: substitui todos os dados pelos do backup.</li><li>O aviso de backup atrasado aparece depois do número de dias escolhido.</li></ul>
+<div class="aviso"><b>Importante</b>Os dados ficam só no celular. Sem backup, perder ou formatar o aparelho apaga tudo. Nunca coloque o arquivo de backup no GitHub.</div></article>
+<article class="topico" id="cfg-sistema"><h3>Sistema e atualizações</h3><p>Mostra a versão do sistema, a versão do banco de dados e se o armazenamento está protegido. Com internet, o app procura atualizações sozinho ao abrir. <kbd>Procurar atualização agora</kbd> força a verificação. Depois de uma atualização, feche e abra o app.</p></article>
+</section>
+
+<!-- ============ DÚVIDAS ============ -->
+<section class="cap" id="duvidas" data-ic="❓" data-t="Dúvidas frequentes">
+<h2><span class="ic">❓</span>Dúvidas frequentes</h2><p class="sub">Respostas rápidas.</p>
+<article class="topico"><h3>Orçamento e pedido são a mesma coisa?</h3><p>Sim. Todo orçamento é um pedido na situação “Orçamento”. Ao ser aprovado, vira serviço.</p></article>
+<article class="topico"><h3>Recebi uma entrada antes da aprovação. Onde lanço?</h3><p>No próprio pedido, em <a href="#pag-pedido">Pagamentos do pedido</a>. Quando o pedido for aprovado, o pagamento passa para o serviço automaticamente.</p></article>
+<article class="topico"><h3>Como vejo quanto recebi no Pix este mês?</h3><p>Abra <a href="#por-forma">Financeiro</a> com o mês atual e veja “Recebido por forma de pagamento”.</p></article>
+<article class="topico"><h3>Apaguei um pedido sem querer.</h3><p>Filtre os Pedidos por “Cancelado”, abra o pedido e toque em <kbd>Restaurar pedido</kbd>.</p></article>
+<article class="topico"><h3>O app funciona sem internet?</h3><p>Sim, depois de instalado. A internet só é necessária para atualizar o sistema, pesquisar preços, abrir mapas e enviar pelo WhatsApp.</p></article>
+<article class="topico"><h3>Troquei de celular. Como levo os dados?</h3><p>No celular antigo, <kbd>Enviar backup</kbd>. No novo, instale o app e use <kbd>Restaurar de um arquivo</kbd> em Configurações → Backup.</p></article>
+</section>
+
+<p class="nada" id="nada">Nenhum assunto encontrado. Tente outra palavra, como “pagamento”, “foto” ou “visita”.</p>
+<p class="rodape">Gestão de Marcenaria · Ajuda</p>
+</main>
+</div>
+<button class="subir" id="subir" aria-label="Voltar ao topo">↑</button>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const caps = $$('section.cap'), ind = $('#ind');
+  // índice gerado a partir dos capítulos
+  ind.innerHTML = caps.map(c => `<li data-c="${c.id}"><a href="#${c.id}"><span>${c.dataset.ic}</span>${c.dataset.t}</a></li>`).join('');
+  const det = $('#indDet'), cl = ind.cloneNode(true); cl.removeAttribute('id'); det.appendChild(cl);
+  det.querySelectorAll('a').forEach(a => a.addEventListener('click', e => { // fecha o índice antes de rolar, para o destino não "pular"
+    e.preventDefault(); det.open = false; const alvo = document.querySelector(a.getAttribute('href'));
+    requestAnimationFrame(() => { alvo.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); try { history.replaceState(null, '', a.getAttribute('href')); } catch (_) {} });
+  }));
+  // busca: ignora acentos e maiúsculas; mostra só os tópicos com todas as palavras
+  const norm = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const tops = $$('.topico').map(t => ({ t, cap: t.closest('section'), html: t.innerHTML, txt: norm(t.textContent + ' ' + t.closest('section').dataset.t) }));
+  const marcar = (html, ps) => {
+    if (!ps.length) return html;
+    const d = document.createElement('div'); d.innerHTML = html;
+    const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT), nos = []; while (w.nextNode()) nos.push(w.currentNode);
+    nos.forEach(n => {
+      const t = n.nodeValue, nt = norm(t); let i = 0, out = [], achou = false;
+      const re = new RegExp(ps.map(p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'); let m;
+      while ((m = re.exec(nt))) { achou = true; out.push(document.createTextNode(t.slice(i, m.index))); const k = document.createElement('mark'); k.textContent = t.slice(m.index, m.index + m[0].length); out.push(k); i = m.index + m[0].length; if (!m[0].length) re.lastIndex++; }
+      if (achou) { out.push(document.createTextNode(t.slice(i))); n.replaceWith(...out); }
+    });
+    return d.innerHTML;
+  };
+  const q = $('#q'), res = $('#res'), limpar = $('#limpar');
+  function buscar() {
+    const ps = norm(q.value).split(/\s+/).filter(p => p.length > 1); let n = 0;
+    tops.forEach(o => { const ok = ps.every(p => o.txt.includes(p)); o.t.classList.toggle('vz', !ok); o.t.innerHTML = ok ? marcar(o.html, ps) : o.html; if (ok) n++; });
+    caps.forEach(c => { const v = !c.querySelector('.topico:not(.vz)'); c.classList.toggle('vz', v); $$(`li[data-c="${c.id}"]`).forEach(l => l.classList.toggle('vz', v)); });
+    $('.hero').hidden = !!ps.length; limpar.hidden = !q.value;
+    $('#nada').classList.toggle('on', ps.length && !n);
+    res.textContent = ps.length ? (n ? `${n} assunto(s) encontrado(s)` : '') : '';
+    try { history.replaceState(null, '', ps.length ? '?q=' + encodeURIComponent(q.value) : location.pathname + location.hash); } catch (_) {}
+  }
+  let tm; q.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(buscar, 120); });
+  limpar.addEventListener('click', () => { q.value = ''; buscar(); q.focus(); });
+  const ini = new URLSearchParams(location.search).get('q'); if (ini) { q.value = ini; buscar(); }
+  // destaca no índice o capítulo visível
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) $$('.indice a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }), { rootMargin: '-160px 0px -60% 0px' });
+  caps.forEach(c => io.observe(c));
+  const sb = $('#subir'); addEventListener('scroll', () => sb.classList.toggle('on', scrollY > 600), { passive: true }); sb.addEventListener('click', () => scrollTo(0, 0));
+})();
+</script>
+</body>
+</html>

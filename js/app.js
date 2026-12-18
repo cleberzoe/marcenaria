@@ -138,7 +138,7 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
     ['Compras', [['compras', 'Compras de materiais', 7]]],
     ['Pedidos', [['modelos', 'Pedidos recorrentes', 4]]],
     ['Financeiro e relatórios', [['financeiro', 'Financeiro', 6], ['despesas', 'Despesas', 6], ['relatorios', 'Relatórios (analítico e sintético)', 6]]],
-    ['Sistema', [['config', 'Configurações', 2]]]
+    ['Sistema', [['config', 'Configurações', 2], ['ajuda', 'Ajuda: como usar o sistema', 2]]]
   ];
   const TITULOS = { orcamentos: ['Pedidos', 4], servicos: ['Serviços', 5], agenda: ['Agenda', 5] };
   MENU.forEach(([, itens]) => itens.forEach(([c, t, e]) => TITULOS[c] = [t, e]));
@@ -157,6 +157,8 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
     Object.entries(TITULOS).forEach(([c, [titulo, etapa]]) => {
       if (!rotas[c]) rota(c, { titulo, pendente: etapa, render: el => el.innerHTML = `<div class="vazio"><h2>${titulo}</h2><p>Esta tela será entregue na Etapa ${etapa}.</p></div>` });
     });
+    // a ajuda é uma página separada (ajuda.html); replace evita voltar para cá com o botão Voltar
+    rota('ajuda', { titulo: 'Ajuda', render: () => location.replace('ajuda.html') });
     rota('mais', { titulo: 'Mais', render: el => el.innerHTML = MENU.map(([grupo, itens]) =>
       `<div class="card"><h2>${grupo}</h2>${itens.map(([c, t]) => `<a class="linha" href="#/${c}"><span>${t}${rotas[c].pendente ? `<small>Etapa ${rotas[c].pendente}</small>` : ''}</span><span>›</span></a>`).join('')}</div>`).join('') });
   }
