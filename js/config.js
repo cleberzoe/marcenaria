@@ -66,7 +66,7 @@
 <details class="card"><summary>Aparência</summary>
   ${sel('Tema', 'tema', [['auto', 'Automático (igual ao celular)'], ['claro', 'Claro'], ['escuro', 'Escuro']])}
 </details>
-<details class="card"><summary>Orçamentos e terceirização</summary>
+<details class="card"><summary>Pedidos e terceirização</summary>
   ${inp('Percentual padrão de terceirização (%)', 'percTerceiro', 'number', 'min="0" max="100"')}
   ${sel('O percentual incide sobre', 'basePerc', [['servico', 'Somente o serviço (mão de obra)'], ['servicoMaterial', 'Serviço + materiais']])}
   ${inp('Validade do orçamento (dias)', 'validadeDias', 'number', 'min="1"')}

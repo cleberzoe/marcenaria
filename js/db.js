@@ -12,7 +12,7 @@ const DB = (() => {
     servicos: { idx: ['clienteId', 'status'] },
     atividades: { idx: ['servicoId'] },
     visitas: { idx: ['data'] },
-    recebimentos: { idx: ['servicoId'] },
+    recebimentos: { idx: ['servicoId', 'orcamentoId'] },
     pagamentos: { idx: ['servicoId', 'executorId'] },
     lembretes: { idx: ['status'] }
   };

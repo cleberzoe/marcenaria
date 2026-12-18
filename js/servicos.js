@@ -18,11 +18,12 @@ const Srv = (() => {
   async function criarDeOrcamento(st) {
     const o = st.o, exs = Object.fromEntries((await DB.todos('executores')).map(e => [e.id, e])), c = Orc.calcular(o, st.ats, st.mats, exs);
     const sid = await DB.salvar('servicos', { orcamentoId: o.id, numero: o.numero, clienteId: o.clienteId, descricao: o.descricao, obs: o.obs, status: 'andamento', dataInicio: hoje(),
-      dataConclusao: null, garantiaDias: o.garantiaDias, garantiaAte: null, valorTotal: c.total, fornecedor: o.fornecedor,
+      dataConclusao: null, garantiaDias: o.garantiaDias, garantiaAte: null, valorTotal: c.total, pagForma: o.pagForma, pagParcelas: o.pagParcelas, pagTotalCartao: o.pagTotalCartao, fornecedor: o.fornecedor,
       materiais: st.mats.map(m => ({ item: m.item, qtd: m.qtd, unidade: m.unidade, preco: m.preco })) });
     for (const [i, a] of st.ats.entries())
       await DB.salvar('atividades', { servicoId: sid, descricao: a.descricao, tipoServicoId: a.tipoServicoId, executorId: a.executorId, valor: a.valor, repasseTipo: a.repasseTipo, repasseValor: a.repasseValor,
         repasse: c.rep[i], prazo: null, status: 'pendente', statusTerceiro: a.statusTerceiro || 'na' });
+    for (const r of await DB.porIndice('recebimentos', 'orcamentoId', o.id)) { r.servicoId = sid; await DB.salvar('recebimentos', r); } // pagamentos do pedido passam para o serviço
     o.servicoId = sid; o.status = 'aprovado'; await DB.salvar('orcamentos', o);
     return sid;
   }
@@ -36,7 +37,7 @@ const Srv = (() => {
       <select id="fil" style="margin-top:12px"><option value="">Todos</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <div class="card" style="margin-top:12px">${l.map(s => { const a = ats.filter(x => x.servicoId === s.id);
         return `<a class="linha" href="#/servico?id=${s.id}"><span>${esc(rotulo(s))} · ${esc(nome[s.clienteId] || '?')}<small>${esc(s.descricao || '')} · ${ST[s.status]} · ${a.filter(x => x.status === 'concluida').length}/${a.length} atividades</small></span><b>${moeda(s.valorTotal)}</b></a>`; }).join('')
-        || `<div class="vazio">${ss.length ? 'Nenhum serviço nesta situação.' : 'Nenhum serviço ainda. Aprove um orçamento ou toque em “Novo serviço avulso”.'}</div>`}</div>`;
+        || `<div class="vazio">${ss.length ? 'Nenhum serviço nesta situação.' : 'Nenhum serviço ainda. Aprove um pedido ou toque em “Novo serviço avulso”.'}</div>`}</div>`;
     el.querySelector('#fil').onchange = e => { filtro = e.target.value; lista(el); };
     el.querySelector('[data-n]').onclick = async () => {
       if (!cs.length) return toast('Cadastre um cliente primeiro.');

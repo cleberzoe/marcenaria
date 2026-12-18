@@ -51,11 +51,17 @@ const App = (() => {
           h = `<label class="campo"><span>${esc(c.rotulo)}</span>${ctl}</label>`;
         }
         const se = c.mostrarSe || c.ocultarSe;
-        return se || c.grupo ? `<div class="${c.grupo ? 'grupo' : ''}" ${se ? `data-se="${se}" data-inv="${c.ocultarSe ? 1 : 0}"` : ''}>${h}</div>` : h;
+        return se || c.grupo ? `<div class="${c.grupo ? 'grupo' : ''}" ${se ? `data-se="${se}" data-inv="${c.ocultarSe ? 1 : 0}"${c.eq ? ` data-eq="${esc(c.eq)}"` : ''}` : ''}>${h}</div>` : h;
       }).join('');
       const d = dialogo(`<form method="dialog"><h2>${esc(titulo)}</h2>${linhas}<div class="acoes"><button type="button" data-x class="btn sec">Cancelar</button><button value="s" class="btn">Salvar</button></div></form>`);
-      const atualiza = () => d.querySelectorAll('[data-se]').forEach(w => { const k = d.querySelector(`[name="${w.dataset.se}"]`); w.hidden = w.dataset.inv === '1' ? k.checked : !k.checked; });
-      d.querySelectorAll('input[type=checkbox]').forEach(k => k.addEventListener('change', atualiza)); atualiza();
+      // mostrarSe: checkbox marcado, ou (com eq) select com um dos valores; só aparece se o campo de que depende também estiver visível
+      const atualiza = () => d.querySelectorAll('[data-se]').forEach(w => {
+        const k = d.querySelector(`[name="${w.dataset.se}"]`); if (!k) { w.hidden = false; return; }
+        const kw = k.closest('[data-se]'), pai = !kw || !kw.hidden;
+        const on = pai && (w.dataset.eq !== undefined ? w.dataset.eq.split(',').includes(k.value) : k.checked);
+        w.hidden = w.dataset.inv === '1' ? on : !on;
+      });
+      d.querySelectorAll('input[type=checkbox],select').forEach(k => k.addEventListener('change', atualiza)); atualiza();
       d.querySelector('[data-x]').onclick = () => d.close('n');
       d.querySelectorAll('[data-atalho]').forEach(b => b.onclick = () => d.close('atalho:' + b.dataset.atalho));
       d.onclose = () => {
@@ -79,11 +85,11 @@ const App = (() => {
   const NAV = ['inicio', 'orcamentos', 'servicos', 'agenda'];
   const MENU = [
     ['Cadastros', [['clientes', 'Clientes', 3], ['terceirizados', 'Terceirizados', 3], ['auxiliares', 'Auxiliares', 3], ['materiais', 'Materiais e cotações', 3], ['tipos', 'Tipos de serviço', 3]]],
-    ['Orçamentos', [['modelos', 'Orçamentos recorrentes', 4]]],
+    ['Pedidos', [['modelos', 'Pedidos recorrentes', 4]]],
     ['Financeiro e relatórios', [['financeiro', 'Financeiro', 6], ['relatorios', 'Relatórios mensais', 6]]],
     ['Sistema', [['config', 'Configurações', 2]]]
   ];
-  const TITULOS = { orcamentos: ['Orçamentos', 4], servicos: ['Serviços', 5], agenda: ['Agenda', 5] };
+  const TITULOS = { orcamentos: ['Pedidos', 4], servicos: ['Serviços', 5], agenda: ['Agenda', 5] };
   MENU.forEach(([, itens]) => itens.forEach(([c, t, e]) => TITULOS[c] = [t, e]));
 
   async function ir() {
@@ -122,7 +128,7 @@ const App = (() => {
       el.innerHTML = marca + (itens.length
         ? itens.map(i => `<div class="alerta">${esc(i.texto)}${i.href ? ` <a href="${i.href}">${esc(i.acao || 'Abrir')}</a>` : ''}</div>`).join('')
         : `<div class="card vazio">Nenhum lembrete por enquanto.</div>`) +
-        `<div class="card"><h2>Atalhos</h2><a class="btn" href="#/orcamentos">Orçamentos</a><a class="btn sec" href="#/agenda">Agenda de visitas</a></div>`;
+        `<div class="card"><h2>Atalhos</h2><a class="btn" href="#/orcamentos">Pedidos</a><a class="btn sec" href="#/agenda">Agenda de visitas</a></div>`;
     }
   });
 

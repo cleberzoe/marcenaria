@@ -4,7 +4,7 @@ const Orc = (() => {
   const STATUS = { rascunho: 'Rascunho', enviado: 'Enviado ao cliente', aprovado: 'Aprovado pelo cliente', recusado: 'Recusado', expirado: 'Expirado' };
   const STT = { na: 'Não se aplica', pendente: 'Ainda não enviado ao terceirizado', enviado: 'Enviado ao terceirizado', aprovado: 'Aprovado pelo terceirizado', recusado: 'Recusado pelo terceirizado' };
   const FORN = { marceneiro: 'Marceneiro (eu compro)', cliente: 'Cliente (ele compra)', na: 'Não se aplica' };
-  const NUM = ['clienteId', 'ajusteSinal', 'garantiaDias', 'ajusteValor'];
+  const NUM = ['clienteId', 'ajusteSinal', 'garantiaDias', 'ajusteValor', 'pagParcelas', 'pagTotalCartao'];
   const soma = a => a.reduce((s, x) => s + x, 0);
   const porNome = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR');
   const idDe = () => +new URLSearchParams(location.hash.split('?')[1] || '').get('id') || null;
@@ -14,8 +14,18 @@ const Orc = (() => {
     const d = new Date(iso + 'T12:00:00'), dia = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + (u === 'anos' ? 12 * q : q));
     d.setDate(Math.min(dia, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return d.toISOString().slice(0, 10);
   };
+  const FORMAS_PAG = { dinheiro: 'Dinheiro', pix: 'Pix', debito: 'Cartão de débito', credito: 'Cartão de crédito' };
+  // divide o total em n parcelas (em centavos); a última absorve a diferença de arredondamento
+  const parcelas = (total, n) => { n = Math.min(60, Math.max(1, Math.floor(n) || 1)); const cent = Math.round(total * 100), b = Math.floor(cent / n);
+    return Array.from({ length: n }, (_, i) => (i < n - 1 ? b : cent - b * (n - 1)) / 100); };
+  const totalCartao = (o, total) => +o.pagTotalCartao > 0 ? +o.pagTotalCartao : total;
+  const pagTexto = (o, total) => {
+    if (!o.pagForma) return ''; if (o.pagForma !== 'credito') return FORMAS_PAG[o.pagForma];
+    const tc = totalCartao(o, total), ps = parcelas(tc, o.pagParcelas), n = ps.length;
+    return `Cartão de crédito em ${n}x de ${moeda(ps[0])}${ps[n - 1] !== ps[0] ? ` (última de ${moeda(ps[n - 1])})` : ''}, total no cartão ${moeda(tc)}`;
+  };
   const novo = () => ({ data: hoje(), validade: addDias(hoje(), App.cfg.validadeDias || 30), status: 'rascunho', fornecedor: 'marceneiro',
-    garantiaDias: App.cfg.garantiaDias ?? null, ajusteSinal: -1, ajusteModo: 'valor', ajusteValor: null, condicoes: '', obs: '', descricao: '' });
+    garantiaDias: App.cfg.garantiaDias ?? null, pagForma: '', pagParcelas: null, pagTotalCartao: null, ajusteSinal: -1, ajusteModo: 'valor', ajusteValor: null, condicoes: '', obs: '', descricao: '' });
 
   // Totais e repasses. exMap = {id: executor}. Materiais só entram no total se o marceneiro os fornece.
   function calcular(o, ats, mats, exMap = {}) {
@@ -106,18 +116,27 @@ const Orc = (() => {
     }
   }
 
+  // pagamentos do pedido: os lançados antes da aprovação (orcamentoId) + os do serviço gerado (servicoId)
+  const recsDoPedido = async o => {
+    const a = await DB.porIndice('recebimentos', 'orcamentoId', o.id), b = o.servicoId ? await DB.porIndice('recebimentos', 'servicoId', o.servicoId) : [], m = new Map();
+    [...a, ...b].forEach(r => m.set(r.id, r));
+    return [...m.values()].sort((x, y) => (x.dataRecebida || x.vencimento || '').localeCompare(y.dataRecebida || y.vencimento || ''));
+  };
+  const pagoDe = rs => soma(rs.filter(r => r.status === 'recebido').map(r => +r.valor || 0));
+  const etqPag = (pago, total) => pago <= 0.004 ? ['pg-zero', 'Sem pagamento'] : pago + 0.004 < total ? ['pg-parcial', 'Parcial'] : ['pg-pago', 'Pago'];
   // ---------- lista
   let filtro = '';
   async function lista(el) {
     await expirar();
-    const [os, cs, ats, mats] = await Promise.all(['orcamentos', 'clientes', 'orcamentoAtividades', 'orcamentoMateriais'].map(s => DB.todos(s)));
+    const [os, cs, ats, mats, rcs] = await Promise.all(['orcamentos', 'clientes', 'orcamentoAtividades', 'orcamentoMateriais', 'recebimentos'].map(s => DB.todos(s)));
     const nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
     const l = os.filter(o => !filtro || o.status === filtro).sort((a, b) => b.numero.localeCompare(a.numero));
-    el.innerHTML = `<a class="btn" href="#/orcamento">Novo orçamento</a>
+    el.innerHTML = `<a class="btn" href="#/orcamento">Novo pedido</a>
       <select id="fil" style="margin-top:12px"><option value="">Todas as situações</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <div class="card" style="margin-top:12px">${l.map(o => { const c = calcular(o, ats.filter(a => a.orcamentoId === o.id), mats.filter(m => m.orcamentoId === o.id));
-        return `<a class="linha" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')} · ${STATUS[o.status]}${o.validade ? ' · até ' + data(o.validade) : ''}</small></span><b>${moeda(c.total)}</b></a>`; }).join('')
-        || `<div class="vazio">${os.length ? 'Nenhum orçamento nesta situação.' : 'Nenhum orçamento ainda. Toque em “Novo orçamento”.'}</div>`}</div>`;
+        const pg = etqPag(pagoDe(rcs.filter(r => r.status === 'recebido' && (r.orcamentoId === o.id || (o.servicoId && r.servicoId === o.servicoId)))), c.total);
+        return `<a class="linha" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')} · ${STATUS[o.status]}${o.validade ? ' · até ' + data(o.validade) : ''}</small></span><span style="text-align:right"><b>${moeda(c.total)}</b><br><span class="etq ${pg[0]}">${pg[1]}</span></span></a>`; }).join('')
+        || `<div class="vazio">${os.length ? 'Nenhum pedido nesta situação.' : 'Nenhum pedido ainda. Toque em “Novo pedido”.'}</div>`}</div>`;
     el.querySelector('#fil').onchange = e => { filtro = e.target.value; lista(el); };
   }
 
@@ -127,7 +146,7 @@ const Orc = (() => {
     const [clientes, tipos, exs] = await Promise.all([DB.todos('clientes'), DB.todos('tiposServico'), DB.todos('executores')]);
     clientes.sort(porNome);
     const st = id ? await carregar(id) : { o: novo(), ats: [], mats: [] };
-    if (!st.o) return el.innerHTML = '<div class="alerta">Orçamento não encontrado.</div>';
+    if (!st.o) return el.innerHTML = '<div class="alerta">Pedido não encontrado.</div>';
     const exMap = Object.fromEntries(exs.map(e => [e.id, e])), tNome = Object.fromEntries(tipos.map(t => [t.id, t.nome]));
     const opt = (ops, at) => ops.map(([v, t]) => `<option value="${esc(v)}" ${String(at ?? '') === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
     const sel = (k, ops) => `<select data-k="${k}">${opt(ops, st.o[k])}</select>`;
@@ -138,22 +157,48 @@ const Orc = (() => {
       (st.o.fornecedor === 'marceneiro' ? linhaT('Materiais', moeda(c.mat)) : linhaT('Materiais', 'não somados (' + FORN[st.o.fornecedor].toLowerCase() + ')')) +
       (c.aj ? linhaT(c.aj < 0 ? 'Desconto' : 'Acréscimo', moeda(c.aj)) : '') + linhaT('TOTAL', moeda(c.total), 1) +
       (c.repTerc ? linhaT('Repasse aos terceirizados', moeda(c.repTerc)) : '') + (c.repAux ? linhaT('Valor combinado com auxiliares', moeda(c.repAux)) : '') + (c.repTotal ? linhaT('Fica com você', moeda(c.total - c.repTotal), 1) : '');
+    const recarregar = async () => { st.recs = st.o.id ? await recsDoPedido(st.o) : []; st.vis = st.o.clienteId ? (await DB.todos('visitas')).filter(v => v.clienteId === st.o.clienteId) : []; };
+    const salvarRec = async (base, titulo, fixo) => {
+      const c0 = calcular(st.o, st.ats, st.mats, exMap), o = await Fin.formPagamento(base, { titulo, fixoRecebido: fixo, valor: Math.max(0, c0.total - pagoDe(st.recs)) || '', padroes: Fin.padroesPag(st.o) });
+      if (!o) return;
+      await DB.salvar('recebimentos', { ...o, orcamentoId: st.o.id, ...(st.o.servicoId ? { servicoId: st.o.servicoId } : {}) }); await recarregar(); pinta();
+    };
+    const abrirRec = async id => {
+      const r = st.recs.find(x => x.id === id); if (!r) return;
+      const v = await Cad.ficha(moeda(r.valor), `<p>${r.status === 'recebido' ? 'Recebido em ' + data(r.dataRecebida) : 'Vence em ' + data(r.vencimento)} · ${esc(Fin.rotForma(r))}</p>`,
+        [...(r.status === 'previsto' ? [['receber', 'Registrar como recebido', '']] : []), ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']]);
+      if (v === 'receber') await salvarRec(r, 'Registrar recebimento', true); else if (v === 'editar') await salvarRec(r, 'Editar pagamento');
+      else if (v === 'excluir' && await confirmar('Excluir este pagamento?', 'Excluir', true)) { await DB.excluir('recebimentos', r.id); await recarregar(); pinta(); }
+    };
     const gravar = async () => { if (await salvar(st) && !idDe()) try { history.replaceState(null, '', '#/orcamento?id=' + st.o.id); } catch (_) {} };
-    const mudou = async () => { pinta(); await gravar(); };
-    const pintaTot = () => { el.querySelector('#tot').innerHTML = totHtml(calcular(st.o, st.ats, st.mats, exMap)); };
+    const mudou = async () => { pinta(); await gravar(); if (!st.recs.length && st.o.id) { await recarregar(); pinta(); } };
+    const parcHtml = c => {
+      const o = st.o; if (o.pagForma !== 'credito') return '';
+      const tc = totalCartao(o, c.total), ac = tc - c.total, ps = parcelas(tc, o.pagParcelas), n = ps.length;
+      return linhaT('Total do orçamento', moeda(c.total)) + linhaT('Total no cartão', moeda(tc), 1) +
+        (ac > 0.004 ? linhaT('Acréscimo do cartão', `${moeda(ac)} (${(c.total ? ac / c.total * 100 : 0).toFixed(2).replace('.', ',')}%)`) : '') +
+        (ac < -0.004 ? '<p class="alerta">O total no cartão está menor que o total do orçamento.</p>' : '') +
+        `<h3 style="margin:10px 0 4px">${n}x no cartão de crédito</h3>` + ps.map((v, i) => linhaT(`Parcela ${i + 1}/${n}`, moeda(v))).join('');
+    };
+    const pintaTot = () => { const c = calcular(st.o, st.ats, st.mats, exMap); el.querySelector('#tot').innerHTML = totHtml(c); const p = el.querySelector('#parc'); if (p) p.innerHTML = parcHtml(c); };
 
     function pinta() {
       const y = scrollY, c = calcular(st.o, st.ats, st.mats, exMap), o = st.o;
+      const pago = pagoDe(st.recs || []), prevd = soma((st.recs || []).filter(r => r.status === 'previsto').map(r => +r.valor || 0)), [pgc, pgt] = etqPag(pago, c.total);
+      const hh = hoje(), cmv = Object.fromEntries(clientes.map(x => [x.id, x])), vv = st.vis || [], vAg = vv.filter(v => v.status === 'agendada').sort(Agenda.asc), vRe = vv.filter(v => v.status === 'realizada').sort(Agenda.desc), vCa = vv.filter(v => v.status === 'cancelada').sort(Agenda.desc);
+      const bloco = (t, l) => l.length ? `<h3 style="margin:10px 0 6px">${t}</h3>` + l.map(v => Agenda.linha(v, cmv, hh, true)).join('') : '';
+      const visHtml = `<div class="card"><h2>Visitas do cliente</h2>${o.clienteId ? `<button class="btn" data-a="visita">+ Agendar visita</button>${bloco('Agendadas', vAg)}${bloco('Histórico: realizadas', vRe)}${bloco('Canceladas', vCa)}${vv.length ? '' : '<p class="dica">Nenhuma visita deste cliente ainda.</p>'}<a class="btn mini sec" style="margin-top:10px" href="#/agenda">Abrir a Agenda</a>` : '<p class="dica">Escolha o cliente para agendar visitas.</p>'}</div>`;
       const lin = (a, i) => { const t = exMap[a.executorId]?.tipo === 'terceiro'; return `<div class="linha" data-at="${i}" role="button" tabindex="0" style="cursor:pointer"><span>${t ? '<span class="tag">TERCEIRIZADO</span>' : ''}${esc(a.descricao)}<small>${esc(tNome[a.tipoServicoId] || '')} · ${t ? 'Terceirizado: ' : ''}${esc(exMap[a.executorId]?.nome || '?')}${t ? ` · repasse ${moeda(c.rep[i])} · ${STT[a.statusTerceiro]}` : (c.rep[i] ? ` · combinado ${moeda(c.rep[i])}` : '')}</small></span><b>${moeda(a.valor)}</b></div>`; };
       const idx = st.ats.map((a, i) => [a, i]), pr = idx.filter(([a]) => exMap[a.executorId]?.tipo !== 'terceiro'), te = idx.filter(([a]) => exMap[a.executorId]?.tipo === 'terceiro');
       const blocoAt = (pr.length ? '<h3 style="margin:6px 0">Execução própria e auxiliares</h3>' + pr.map(([a, i]) => lin(a, i)).join('') : '') +
         (te.length ? `<div class="bloco-terc"><h3 style="margin:6px 0">Executados por TERCEIRIZADOS</h3>${te.map(([a, i]) => lin(a, i)).join('')}<div class="linha"><span>Total de repasse aos terceirizados</span><b>${moeda(c.repTerc)}</b></div></div>` : '') || '<p class="dica">Nenhum serviço adicionado.</p>';
-      el.innerHTML = `${o.clienteId ? '' : '<div class="alerta">Escolha o cliente para o orçamento começar a ser salvo automaticamente.</div>'}
-<div class="card"><h2>${o.numero ? 'Orçamento ' + o.numero : 'Novo orçamento'}</h2>
+      el.innerHTML = `${o.clienteId ? '' : '<div class="alerta">Escolha o cliente para o pedido começar a ser salvo automaticamente.</div>'}
+<div class="card"><h2>${o.numero ? 'Pedido ' + o.numero : 'Novo pedido'}</h2>
   <label class="campo"><span>Cliente</span>${sel('clienteId', [['', '— escolha o cliente —'], ...clientes.map(x => [x.id, x.nome])])}</label>
   <button class="btn mini sec" data-a="novoCli" style="margin-bottom:12px">+ Novo cliente</button>
   ${inp('descricao', 'Descrição do trabalho')}${inp('data', 'Data', 'date')}${inp('validade', 'Válido até', 'date')}
   <label class="campo"><span>Situação</span>${sel('status', Object.entries(STATUS))}</label></div>
+${visHtml}
 <div class="card"><h2>Serviços</h2>
   ${blocoAt}
   <button class="btn sec" data-a="addAt">+ Adicionar serviço</button><a class="btn mini sec" style="margin-top:10px" href="#/terceirizados">Cadastro de terceirizados</a></div>
@@ -163,9 +208,17 @@ const Orc = (() => {
   <div class="acoes"><button class="btn sec" data-a="addMat">+ Item</button><button class="btn sec" data-a="addCat">+ Do catálogo</button></div></div>
 <div class="card"><h2>Desconto ou acréscimo</h2><div class="acoes">${sel('ajusteSinal', [[-1, 'Desconto'], [1, 'Acréscimo']])}${sel('ajusteModo', [['valor', 'em R$'], ['pct', 'em %']])}</div>${inp('ajusteValor', 'Valor', 'number')}</div>
 <div class="card" id="tot">${totHtml(c)}</div>
-<div class="card"><h2>Condições</h2>${inp('garantiaDias', 'Garantia (dias após a conclusão)', 'number')}${ta('condicoes', 'Condições de pagamento')}${ta('obs', 'Observações')}</div>
-<button class="btn" data-a="salvar">Salvar orçamento</button>
-${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Ver orçamento para o cliente</a><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button><button class="btn perigo" data-a="del">Excluir orçamento</button>` : ''}`;
+<div class="card"><h2>Pagamentos do pedido <span class="etq ${pgc}">${pgt}</span></h2>
+  ${o.id ? `${linhaT('Total do pedido', moeda(c.total))}${linhaT('Já recebido', moeda(pago))}${prevd ? linhaT('Previsto (a receber)', moeda(prevd)) : ''}${linhaT('Saldo a receber', moeda(Math.max(0, c.total - pago)), 1)}
+  ${st.recs.map(r => `<div class="linha" data-rec="${r.id}" role="button" tabindex="0" style="cursor:pointer"><span>${moeda(r.valor)}<small>${r.status === 'recebido' ? 'Recebido em ' + data(r.dataRecebida) : 'Vence em ' + data(r.vencimento)} · ${esc(Fin.rotForma(r))}</small></span><b>${r.status === 'recebido' ? 'Recebido' : 'Previsto'}</b></div>`).join('')}
+  <button class="btn" data-a="pagar">+ Registrar pagamento</button>` : '<p class="dica">Escolha o cliente para poder registrar pagamentos deste pedido.</p>'}</div>
+<div class="card"><h2>Forma de pagamento combinada</h2><p class="dica">O que foi combinado com o cliente (aparece no orçamento enviado). Os pagamentos recebidos ficam no cartão acima.</p>
+  <label class="campo"><span>Como o cliente vai pagar</span>${sel('pagForma', [['', '— não definida —'], ...Object.entries(FORMAS_PAG)])}</label>
+  ${o.pagForma === 'credito' ? `${inp('pagParcelas', 'Quantidade de parcelas', 'number')}${inp('pagTotalCartao', 'Valor total no cartão (R$) — em branco = total do orçamento', 'number')}<div id="parc">${parcHtml(c)}</div>` : ''}
+  ${ta('condicoes', 'Outras condições (ex.: 50% de entrada)')}</div>
+<div class="card"><h2>Condições</h2>${inp('garantiaDias', 'Garantia (dias após a conclusão)', 'number')}${ta('obs', 'Observações')}</div>
+<button class="btn" data-a="salvar">Salvar pedido</button>
+${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Ver orçamento para o cliente</a><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button><button class="btn perigo" data-a="del">Excluir pedido</button>` : ''}`;
       scrollTo(0, y);
     }
 
@@ -212,17 +265,22 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
     el.onchange = async e => {
       const t = e.target, k = t.dataset.k; if (!k) return;
       st.o[k] = NUM.includes(k) ? (t.value === '' ? null : Number(t.value)) : t.value;
-      if (k === 'fornecedor' || k === 'clienteId') pinta(); else pintaTot();
+      if (k === 'pagForma' && t.value === 'credito' && !st.o.pagParcelas) st.o.pagParcelas = 1;
+      if (k === 'clienteId') await recarregar();
+      if (k === 'fornecedor' || k === 'clienteId' || k === 'pagForma') pinta(); else pintaTot();
       await gravar();
-      if (k === 'status' && t.value === 'aprovado' && !st.o.servicoId && st.o.id && await confirmar('Criar o serviço a partir deste orçamento aprovado?', 'Criar serviço')) {
+      if (k === 'status' && t.value === 'aprovado' && !st.o.servicoId && st.o.id && await confirmar('Criar o serviço a partir deste pedido aprovado?', 'Criar serviço')) {
         const sid = await Srv.criarDeOrcamento(st); await gravar(); location.hash = '#/servico?id=' + sid;
       }
     };
+    el.oninput = e => { const k = e.target.dataset.k; if (k !== 'pagParcelas' && k !== 'pagTotalCartao') return; st.o[k] = e.target.value === '' ? null : Number(e.target.value); pintaTot(); };
     el.onclick = async e => {
       const b = e.target.closest('[data-a]');
-      if (!b) { const a = e.target.closest('[data-at]'), m = e.target.closest('[data-mat]'); if (a) abrirAt(+a.dataset.at); else if (m) abrirMat(+m.dataset.mat); return; }
+      if (!b) { const a = e.target.closest('[data-at]'), m = e.target.closest('[data-mat]'), rr = e.target.closest('[data-rec]'), vi = e.target.closest('[data-vid]'); if (vi) { if (await Agenda.abrir(+vi.dataset.vid)) { await recarregar(); pinta(); } return; } if (a) abrirAt(+a.dataset.at); else if (m) abrirMat(+m.dataset.mat); else if (rr) abrirRec(+rr.dataset.rec); return; }
       const a = b.dataset.a, i = +b.dataset.i;
       if (a === 'addAt') abrirAt(null);
+      else if (a === 'visita') { if (await Agenda.nova({ clienteId: st.o.clienteId, orcamentoId: st.o.id, servicoId: st.o.servicoId || '' })) { await recarregar(); pinta(); } }
+      else if (a === 'pagar') salvarRec(null, 'Registrar pagamento');
       else if (a === 'addMat') abrirMat(null);
       else if (a === 'pq') pesquisar(i);
       else if (a === 'addCat') {
@@ -234,37 +292,39 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
         const r = await formulario('Novo cliente', [{ nome: 'nome', rotulo: 'Nome', obrig: true }, { nome: 'telefone', rotulo: 'Telefone / WhatsApp', tipo: 'tel' }, { nome: 'endereco', rotulo: 'Endereço', tipo: 'textarea' }]);
         if (r) { r.id = await DB.salvar('clientes', r); clientes.push(r); clientes.sort(porNome); st.o.clienteId = r.id; await mudou(); }
       }
-      else if (a === 'salvar') { if (!st.o.clienteId) return toast('Escolha o cliente primeiro.'); await gravar(); toast('Orçamento salvo.'); pinta(); }
+      else if (a === 'salvar') { if (!st.o.clienteId) return toast('Escolha o cliente primeiro.'); await gravar(); toast('Pedido salvo.'); pinta(); }
       else if (a === 'modelo') {
-        const r = await formulario('Orçamento recorrente', [{ nome: 'nome', rotulo: 'Nome do modelo', obrig: true, padrao: st.o.descricao }, { nome: 'periodoQtd', rotulo: 'Repetir a cada', tipo: 'number', padrao: 6, obrig: true },
+        const r = await formulario('Pedido recorrente', [{ nome: 'nome', rotulo: 'Nome do modelo', obrig: true, padrao: st.o.descricao }, { nome: 'periodoQtd', rotulo: 'Repetir a cada', tipo: 'number', padrao: 6, obrig: true },
           { nome: 'periodoUn', rotulo: 'Unidade', tipo: 'select', opcoes: [['dias', 'dias'], ['meses', 'meses'], ['anos', 'anos']], padrao: 'meses' }, { nome: 'proxima', rotulo: 'Próxima data', tipo: 'date', padrao: addPeriodo(hoje(), 6, 'meses'), obrig: true }]);
         if (!r) return; const o = st.o, strip = ({ id, orcamentoId, ...x }) => x;
         await DB.salvar('modelosOrcamento', { ...r, ativo: true, clienteId: o.clienteId, descricao: o.descricao, fornecedor: o.fornecedor, garantiaDias: o.garantiaDias, condicoes: o.condicoes, obs: o.obs,
-          ajusteSinal: o.ajusteSinal, ajusteModo: o.ajusteModo, ajusteValor: o.ajusteValor, atividades: st.ats.map(strip), materiais: st.mats.map(strip) });
-        toast('Modelo criado. Veja em Mais → Orçamentos recorrentes.');
+          ajusteSinal: o.ajusteSinal, ajusteModo: o.ajusteModo, ajusteValor: o.ajusteValor, pagForma: o.pagForma, pagParcelas: o.pagParcelas, atividades: st.ats.map(strip), materiais: st.mats.map(strip) });
+        toast('Modelo criado. Veja em Mais → Pedidos recorrentes.');
       }
-      else if (a === 'dup') { if (await confirmar('Criar uma cópia deste orçamento como rascunho?', 'Duplicar')) location.hash = '#/orcamento?id=' + await criar(st.o, st.ats, st.mats); }
+      else if (a === 'dup') { if (await confirmar('Criar uma cópia deste pedido como rascunho?', 'Duplicar')) location.hash = '#/orcamento?id=' + await criar(st.o, st.ats, st.mats); }
       else if (a === 'del') {
-        if (st.o.servicoId) return toast('Este orçamento já virou serviço e não pode ser excluído.');
-        if (!await confirmar(`Excluir o orçamento ${st.o.numero}?`, 'Excluir', true)) return;
+        if (st.o.servicoId) return toast('Este pedido já virou serviço e não pode ser excluído.');
+        const rr = await recsDoPedido(st.o);
+        if (!await confirmar(rr.length ? `Excluir o pedido ${st.o.numero}? Os ${rr.length} pagamento(s) lançado(s) nele também serão apagados.` : `Excluir o pedido ${st.o.numero}?`, 'Excluir', true)) return;
+        for (const r of rr) await DB.excluir('recebimentos', r.id);
         for (const s of ['orcamentoAtividades', 'orcamentoMateriais']) for (const x of await DB.porIndice(s, 'orcamentoId', st.o.id)) await DB.excluir(s, x.id);
         await DB.excluir('orcamentos', st.o.id); location.hash = '#/orcamentos';
       }
     };
-    pinta();
+    await recarregar(); pinta();
   }
 
   // ---------- orçamento simplificado (cliente): sem nenhum dado de repasse
   async function doc(el) {
     const st = await carregar(idDe()); if (!st.o) return el.innerHTML = '<div class="alerta">Orçamento não encontrado.</div>';
     const { o, ats, mats } = st, cl = (await DB.obter('clientes', o.clienteId)) || {}, c = calcular(o, ats, mats), e = App.cfg, forn = o.fornecedor;
-    const mostra = forn === 'marceneiro' && mats.length;
+    const mostra = forn === 'marceneiro' && mats.length, pg = pagTexto(o, c.total);
     const txt = [`*Orçamento ${o.numero}*${e.empresaNome ? ' - ' + e.empresaNome : ''}`, `Cliente: ${cl.nome || ''}`, o.descricao, '', '*Serviços*', ...ats.map(a => `• ${a.descricao}: ${moeda(a.valor)}`),
       ...(mostra ? ['', '*Materiais*', ...mats.map(m => `• ${m.item} (${m.qtd} ${m.unidade}): ${moeda(m.qtd * m.preco)}`)] : []), '', `*Total: ${moeda(c.total)}*`, `Válido até ${data(o.validade)}`,
-      o.condicoes ? 'Pagamento: ' + o.condicoes : '', o.garantiaDias ? `Garantia: ${o.garantiaDias} dias` : '', e.empresaRodape].filter(x => x != null && x !== '').join('\n');
+      pg ? 'Forma de pagamento: ' + pg : '', o.condicoes ? 'Condições: ' + o.condicoes : '', o.garantiaDias ? `Garantia: ${o.garantiaDias} dias` : '', e.empresaRodape].filter(x => x != null && x !== '').join('\n');
     const wa = (cl.telefone ? Cad.zap(cl.telefone) : 'https://wa.me/') + '?text=' + encodeURIComponent(txt);
     const tab = (cab, linhas) => `<table><tr>${cab.map((h, i) => `<th class="${i ? 'd' : ''}">${h}</th>`).join('')}</tr>${linhas.map(l => `<tr>${l.map((x, i) => `<td class="${i ? 'd' : ''}">${x}</td>`).join('')}</tr>`).join('')}</table>`;
-    el.innerHTML = `<div class="no-print"><a class="btn sec" href="#/orcamento?id=${o.id}">← Voltar ao orçamento</a></div>
+    el.innerHTML = `<div class="no-print"><a class="btn sec" href="#/orcamento?id=${o.id}">← Voltar ao pedido</a></div>
 <article class="doc" style="margin-top:12px">
   <div style="display:flex;gap:12px;align-items:center">${e.empresaLogo ? `<img src="${e.empresaLogo}" alt="" style="max-height:64px;max-width:120px">` : ''}<div><b style="font-size:1.15rem">${esc(e.empresaNome || 'Orçamento')}</b><br>${esc(e.empresaTel || '')}</div></div>
   <h2 style="margin-top:16px">Orçamento nº ${o.numero}</h2>
@@ -276,7 +336,7 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
   ${forn === 'cliente' && mats.length ? `<h3>Materiais fornecidos pelo cliente</h3><p>${mats.map(m => `${esc(m.item)} (${m.qtd} ${esc(m.unidade)})`).join('; ')}</p>` : ''}
   ${c.aj ? `<p class="d">${c.aj < 0 ? 'Desconto' : 'Acréscimo'}: ${moeda(c.aj)}</p>` : ''}
   <p class="d" style="font-size:1.25rem"><b>Total: ${moeda(c.total)}</b></p>
-  ${o.condicoes ? `<p><b>Pagamento:</b> ${esc(o.condicoes)}</p>` : ''}${o.garantiaDias ? `<p><b>Garantia:</b> ${o.garantiaDias} dias após a conclusão.</p>` : ''}${o.obs ? `<p><b>Obs.:</b> ${esc(o.obs)}</p>` : ''}
+  ${pg ? `<p><b>Forma de pagamento:</b> ${esc(pg)}</p>` : ''}${o.condicoes ? `<p><b>Condições:</b> ${esc(o.condicoes)}</p>` : ''}${o.garantiaDias ? `<p><b>Garantia:</b> ${o.garantiaDias} dias após a conclusão.</p>` : ''}${o.obs ? `<p><b>Obs.:</b> ${esc(o.obs)}</p>` : ''}
   ${e.empresaRodape ? `<p style="margin-top:18px;font-size:.85rem">${esc(e.empresaRodape).replace(/\n/g, '<br>')}</p>` : ''}
 </article>
 <div class="no-print"><a class="btn" data-w target="_blank" rel="noopener" href="${esc(wa)}">Enviar pelo WhatsApp</a><button class="btn sec" data-p>Imprimir / salvar como PDF</button></div>`;
@@ -289,15 +349,15 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
   async function modelos(el) {
     const [ms, cs] = await Promise.all([DB.todos('modelosOrcamento'), DB.todos('clientes')]), nome = Object.fromEntries(cs.map(c => [c.id, c.nome])), lim = addDias(hoje(), 7);
     ms.sort((a, b) => a.proxima.localeCompare(b.proxima));
-    el.innerHTML = `<p class="dica">Para criar um modelo, abra um orçamento e toque em “Salvar como modelo recorrente”. Quando a data chegar, o sistema sugere o orçamento aqui e na tela Início.</p><div class="card">${ms.map(m => `<div class="linha" data-id="${m.id}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(m.nome)}<small>${esc(nome[m.clienteId] || '?')} · a cada ${m.periodoQtd} ${m.periodoUn} · próxima ${data(m.proxima)}${m.ativo ? '' : ' · inativo'}</small></span><b>${m.ativo && m.proxima <= lim ? 'Sugerido' : '›'}</b></div>`).join('') || '<div class="vazio">Nenhum modelo ainda.</div>'}</div>`;
+    el.innerHTML = `<p class="dica">Para criar um modelo, abra um pedido e toque em “Salvar como modelo recorrente”. Quando a data chegar, o sistema sugere o orçamento aqui e na tela Início.</p><div class="card">${ms.map(m => `<div class="linha" data-id="${m.id}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(m.nome)}<small>${esc(nome[m.clienteId] || '?')} · a cada ${m.periodoQtd} ${m.periodoUn} · próxima ${data(m.proxima)}${m.ativo ? '' : ' · inativo'}</small></span><b>${m.ativo && m.proxima <= lim ? 'Sugerido' : '›'}</b></div>`).join('') || '<div class="vazio">Nenhum modelo ainda.</div>'}</div>`;
     el.onclick = async e => {
       const row = e.target.closest('[data-id]'); if (!row) return;
       const m = ms.find(x => x.id == row.dataset.id);
       const v = await Cad.ficha(m.nome, `<p>${esc(nome[m.clienteId] || '')}<br>A cada ${m.periodoQtd} ${m.periodoUn}. Próxima: <b>${data(m.proxima)}</b></p><p>${m.atividades.length} serviço(s), ${m.materiais.length} material(is).</p>`,
-        [['gerar', 'Gerar orçamento (rascunho)', ''], ['adiar', 'Adiar 7 dias', 'sec'], ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']]);
+        [['gerar', 'Gerar pedido (rascunho)', ''], ['adiar', 'Adiar 7 dias', 'sec'], ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']]);
       if (v === 'gerar') {
-        const { clienteId, descricao, fornecedor, garantiaDias, condicoes, obs, ajusteSinal, ajusteModo, ajusteValor } = m;
-        const novoId = await criar({ clienteId, descricao, fornecedor, garantiaDias, condicoes, obs, ajusteSinal, ajusteModo, ajusteValor, modeloOrigemId: m.id }, m.atividades, m.materiais);
+        const { clienteId, descricao, fornecedor, garantiaDias, condicoes, obs, ajusteSinal, ajusteModo, ajusteValor, pagForma, pagParcelas } = m;
+        const novoId = await criar({ clienteId, descricao, fornecedor, garantiaDias, condicoes, obs, ajusteSinal, ajusteModo, ajusteValor, pagForma, pagParcelas, modeloOrigemId: m.id }, m.atividades, m.materiais);
         do m.proxima = addPeriodo(m.proxima, m.periodoQtd, m.periodoUn); while (m.proxima <= hoje());
         await DB.salvar('modelosOrcamento', m); location.hash = '#/orcamento?id=' + novoId;
       } else if (v === 'adiar') { m.proxima = addDias(m.proxima, 7); await DB.salvar('modelosOrcamento', m); App.ir(); }
@@ -311,13 +371,13 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
 
   App.provedoresLembrete.push(async () => {
     await expirar(); const out = [], lim = addDias(hoje(), 3);
-    for (const o of await DB.todos('orcamentos')) if (o.status === 'enviado' && o.validade <= lim) out.push({ texto: `O orçamento ${o.numero} vence em ${data(o.validade)}.`, href: '#/orcamento?id=' + o.id, acao: 'Abrir' });
-    for (const m of await DB.todos('modelosOrcamento')) if (m.ativo && m.proxima <= addDias(hoje(), 7)) out.push({ texto: `Sugestão de orçamento recorrente: “${m.nome}” (${data(m.proxima)}).`, href: '#/modelos', acao: 'Ver' });
+    for (const o of await DB.todos('orcamentos')) if (o.status === 'enviado' && o.validade <= lim) out.push({ texto: `O pedido ${o.numero} vence em ${data(o.validade)}.`, href: '#/orcamento?id=' + o.id, acao: 'Abrir' });
+    for (const m of await DB.todos('modelosOrcamento')) if (m.ativo && m.proxima <= addDias(hoje(), 7)) out.push({ texto: `Sugestão de pedido recorrente: “${m.nome}” (${data(m.proxima)}).`, href: '#/modelos', acao: 'Ver' });
     return out;
   });
-  App.rota('orcamentos', { titulo: 'Orçamentos', render: lista });
-  App.rota('orcamento', { titulo: 'Orçamento', nav: 'orcamentos', render: editor });
+  App.rota('orcamentos', { titulo: 'Pedidos', render: lista });
+  App.rota('orcamento', { titulo: 'Pedido', nav: 'orcamentos', render: editor });
   App.rota('orcamento-doc', { titulo: 'Orçamento para o cliente', nav: 'orcamentos', render: doc });
-  App.rota('modelos', { titulo: 'Orçamentos recorrentes', render: modelos });
-  return { formAtividade, calcular, carregar, STATUS, STT, FORN, criar, addDias, addPeriodo };
+  App.rota('modelos', { titulo: 'Pedidos recorrentes', render: modelos });
+  return { pagTexto, parcelas, FORMAS_PAG, formAtividade, calcular, carregar, STATUS, STT, FORN, criar, addDias, addPeriodo };
 })();
