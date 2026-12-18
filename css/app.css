@@ -159,8 +159,8 @@ table.cmp tr.tot td{font-weight:800;border-top:2px solid var(--bd)}
 .mini-fotos{display:flex;gap:3px;margin-top:4px}.mini-fotos img{width:34px;height:34px;object-fit:cover;border-radius:5px;border:1px solid var(--bd)}
 .doc .fotos img{width:110px;height:110px;cursor:default}
 /* Prioridade */
-.prio{display:inline-block;font-weight:700;font-size:.72rem;line-height:1.2;font-family:inherit;padding:2px 9px;border-radius:99px;border:1.5px solid currentColor;background:transparent;vertical-align:middle;margin-top:4px;white-space:nowrap}
-button.prio{min-height:30px;cursor:pointer}
+.prio{display:inline-block;font-weight:800;font-size:.7rem;line-height:1.45;font-family:inherit;padding:1px 9px;margin:4px 0 0;border-radius:99px;border:1.5px solid currentColor;background:transparent;vertical-align:baseline;white-space:nowrap;box-sizing:border-box}
+button.prio{min-height:0;height:auto;cursor:pointer;-webkit-appearance:none;appearance:none}
 .p-urgente{color:var(--perigo)}.p-alta{color:var(--ac)}.p-normal{color:var(--mudo)}.p-baixa{color:var(--mudo);opacity:.75}
 .p-urgente:is(button){background:color-mix(in srgb,var(--perigo) 10%,transparent)}
 /* botão voltar no topo */
