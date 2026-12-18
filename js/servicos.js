@@ -7,11 +7,11 @@ const Srv = (() => {
   const porNome = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR');
   const rotulo = s => s.numero || 'S' + s.id;
   const soma = a => a.reduce((x, y) => x + y, 0);
-  const repasseCalc = (a, ex) => {
-    if (!ex || ex.tipo === 'dono') return 0; const v = +a.valor || 0;
-    if (a.repasseTipo === 'fixo') return +a.repasseValor || 0;
-    if (a.repasseTipo === 'pct') return v * (+a.repasseValor || 0) / 100;
-    return ex.tipo === 'terceiro' ? v * (App.cfg.percTerceiro || 0) / 100 : 0;
+  // Repasse de uma atividade dentro do serviço: usa a mesma regra do orçamento (Orc.calcular),
+  // inclusive a parte proporcional dos materiais quando a configuração manda incidir sobre serviço + materiais.
+  const repasseCalc = (s, ats, a, exMap) => {
+    const i = ats.findIndex(x => a.id != null && x.id === a.id), lista = i < 0 ? [...ats, a] : ats.map((x, j) => j === i ? a : x);
+    return Orc.calcular({ fornecedor: s.fornecedor }, lista, s.materiais || [], exMap).rep[i < 0 ? lista.length - 1 : i];
   };
 
   // Chamado pelo orçamento ao ser aprovado: copia atividades e materiais para um serviço.
@@ -76,7 +76,7 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
     const form = async a => {
       const o = await Orc.formAtividade(a, true); if (!o) return;
       o.servicoId = id; const e = await DB.obter('executores', o.executorId);
-      if (!a || ['valor', 'repasseTipo', 'repasseValor', 'executorId'].some(k => o[k] !== a[k])) o.repasse = repasseCalc(o, e);
+      if (!a || ['valor', 'repasseTipo', 'repasseValor', 'executorId'].some(k => o[k] !== a[k])) o.repasse = repasseCalc(s, ats, o, { ...ex, ...(e ? { [e.id]: e } : {}) });
       await DB.salvar('atividades', o);
     };
     el.onclick = async e => {
