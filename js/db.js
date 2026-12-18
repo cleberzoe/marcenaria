@@ -14,7 +14,8 @@ const DB = (() => {
     visitas: { idx: ['data'] },
     recebimentos: { idx: ['servicoId', 'orcamentoId'] },
     pagamentos: { idx: ['servicoId', 'executorId'] },
-    lembretes: { idx: ['status'] }
+    lembretes: { idx: ['status'] },
+    despesas: { idx: ['data', 'servicoId'] }
   };
   const PADROES = {
     tema: 'auto', percTerceiro: 30, basePerc: 'servico', validadeDias: 30, avisoBackupDias: 15,

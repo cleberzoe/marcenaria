@@ -108,8 +108,8 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
         if (r) { Object.assign(s, r); if (s.dataConclusao && s.garantiaDias) s.garantiaAte = Orc.addDias(s.dataConclusao, s.garantiaDias); await DB.salvar('servicos', s); App.ir(); }
       }
       else if (a === 'excluir') {
-        const usado = (await Promise.all(['recebimentos', 'pagamentos'].map(t => DB.porIndice(t, 'servicoId', id)))).some(l => l.length);
-        if (usado) return toast('Há recebimentos ou pagamentos neste serviço. Não dá para excluir.');
+        const usado = (await Promise.all(['recebimentos', 'pagamentos', 'despesas'].map(t => DB.porIndice(t, 'servicoId', id)))).some(l => l.length);
+        if (usado) return toast('Há recebimentos, pagamentos ou despesas neste serviço. Não dá para excluir.');
         if (!await confirmar('Excluir este serviço e suas atividades?', 'Excluir', true)) return;
         for (const x of ats) await DB.excluir('atividades', x.id);
         for (const v of await DB.todos('visitas')) if (v.servicoId === id) { v.servicoId = null; await DB.salvar('visitas', v); }
