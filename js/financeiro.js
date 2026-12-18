@@ -2,7 +2,7 @@
 const Fin = (() => {
   const { esc, moeda, data, toast, confirmar, formulario, hoje } = App;
   const FORMAS = [['dinheiro', 'Dinheiro'], ['pix', 'Pix'], ['cartao', 'Cartão'], ['transferencia', 'Outros (transferência etc.)']], FN = Object.fromEntries(FORMAS);
-  const soma = a => a.reduce((x, y) => x + y, 0), arred = v => Math.round(v * 100) / 100;
+  const soma = a => a.reduce((x, y) => x + y, 0), arred = v => Math.round(v * 100) / 100 + 0; // + 0 evita "-R$ 0,00"
   const param = k => new URLSearchParams(location.hash.split('?')[1] || '').get(k);
   const mapa = l => Object.fromEntries(l.map(x => [x.id, x]));
   const tudo = async () => { const [ss, rs, ps, ats, ex, cs, os] = await Promise.all(['servicos', 'recebimentos', 'pagamentos', 'atividades', 'executores', 'clientes', 'orcamentos'].map(s => DB.todos(s))); return { ss, rs, ps, ats, ex: mapa(ex), cm: mapa(cs), om: mapa(os) }; };
