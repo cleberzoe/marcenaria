@@ -216,6 +216,6 @@ ${c.id ? (c.status === 'cotacao' ? '<button class="btn sec" data-a="cancelar">Ca
   });
   App.rota('fornecedores', { titulo: 'Fornecedores', render: fornecedores });
   App.rota('compras', { titulo: 'Compras de materiais', render: lista });
-  App.rota('compra', { titulo: 'Compra', nav: 'mais', render: editor });
+  App.rota('compra', { titulo: 'Compra', nav: 'mais', voltar: 'compras', render: editor });
   return { ST, rotulo, valorCompra, novoFornecedor };
 })();

@@ -143,10 +143,20 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
   const TITULOS = { orcamentos: ['Pedidos', 4], servicos: ['Serviços', 5], agenda: ['Agenda', 5] };
   MENU.forEach(([, itens]) => itens.forEach(([c, t, e]) => TITULOS[c] = [t, e]));
 
+  // botão voltar no topo: aparece em toda tela que não é uma das abas do menu inferior
+  const ABAS = ['inicio', 'orcamentos', 'servicos', 'agenda', 'financeiro', 'mais'];
+  let navegadas = 0, paiAtual = 'mais';
+  function voltar() {
+    if (navegadas > 1) history.back();
+    else location.hash = '#/' + paiAtual; // abriu direto nesta tela: vai para a tela de origem
+  }
   async function ir() {
     const c = location.hash.replace(/^#\//, '').split('?')[0] || 'inicio';
     const r = rotas[c] || rotas.inicio, ativa = r.nav || (rotas[c] ? c : 'inicio');
+    navegadas++;
     $('#titulo').textContent = r.titulo;
+    const aba = ABAS.includes(c) || !rotas[c];
+    $('#voltar').hidden = aba; paiAtual = r.voltar || (r.nav && r.nav !== 'mais' ? r.nav : 'mais');
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.r === (NAV.includes(ativa) ? ativa : 'mais')));
     const el = $('#tela'); el.innerHTML = '';
     try { await r.render(el); } catch (e) { el.innerHTML = `<div class="alerta">Não foi possível abrir esta tela: ${esc(e.message || e)}</div>`; console.error(e); }
@@ -198,7 +208,7 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
     try {
       await DB.semear(); await carregarCfg(); aplicarTema();
       mq.addEventListener('change', aplicarTema);
-      pedirPersistencia(); registrarSW(); rotasBase();
+      pedirPersistencia(); registrarSW(); rotasBase(); $('#voltar').onclick = voltar;
       addEventListener('hashchange', ir); ir();
     } catch (e) {
       $('#tela').innerHTML = `<div class="alerta">Não foi possível abrir o banco de dados do aparelho: ${esc(e.message || e)}</div>`;

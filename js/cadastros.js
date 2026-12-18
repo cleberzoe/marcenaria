@@ -250,7 +250,7 @@ const Cad = (() => {
   }
 
   App.rota('clientes', { titulo: 'Clientes', render: clientes });
-  App.rota('cliente', { titulo: 'Cliente', nav: 'mais', render: cliente });
+  App.rota('cliente', { titulo: 'Cliente', nav: 'mais', voltar: 'clientes', render: cliente });
   App.rota('terceirizados', { titulo: 'Terceirizados', render: terceirizados });
   App.rota('auxiliares', { titulo: 'Auxiliares', render: auxiliares });
   App.rota('materiais', { titulo: 'Materiais e cotações', render: materiais });
