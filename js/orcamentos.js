@@ -163,6 +163,8 @@ const Orc = (() => {
     const [clientes, tipos, exs] = await Promise.all([DB.todos('clientes'), DB.todos('tiposServico'), DB.todos('executores')]);
     clientes.sort(porNome);
     const st = id ? await carregar(id) : { o: novo(), ats: [], mats: [] };
+    const cliIni = +new URLSearchParams(location.hash.split('?')[1] || '').get('cliente');
+    if (!id && cliIni && clientes.some(x => x.id === cliIni)) st.o.clienteId = cliIni;
     if (!st.o) return el.innerHTML = '<div class="alerta">Pedido não encontrado.</div>';
     const exMap = Object.fromEntries(exs.map(e => [e.id, e])), tNome = Object.fromEntries(tipos.map(t => [t.id, t.nome]));
     const opt = (ops, at) => ops.map(([v, t]) => `<option value="${esc(v)}" ${String(at ?? '') === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
@@ -212,7 +214,7 @@ const Orc = (() => {
       el.innerHTML = `${o.clienteId ? '' : '<div class="alerta">Escolha o cliente para o pedido começar a ser salvo automaticamente.</div>'}
 <div class="card"><h2>${o.numero ? 'Pedido ' + o.numero : 'Novo pedido'}</h2>
   <label class="campo"><span>Cliente</span>${sel('clienteId', [['', '— escolha o cliente —'], ...clientes.map(x => [x.id, x.nome])])}</label>
-  <button class="btn mini sec" data-a="novoCli" style="margin-bottom:12px">+ Novo cliente</button>
+  <div class="acoes" style="margin-bottom:12px"><button class="btn mini sec" data-a="novoCli">+ Novo cliente</button>${o.clienteId ? `<a class="btn mini sec" href="#/cliente?id=${o.clienteId}">Ver tudo do cliente</a>` : ''}</div>
   ${inp('descricao', 'Descrição do trabalho')}${inp('data', 'Data', 'date')}${inp('validade', 'Válido até', 'date')}
   <label class="campo"><span>Situação</span>${sel('status', Object.entries(STATUS))}</label>
   ${progresso(o.status, true)}</div>

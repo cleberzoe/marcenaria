@@ -79,6 +79,32 @@ const App = (() => {
     });
   }
 
+  // ---- período (financeiro e relatórios): por mês (padrão = mês atual), por ano ou entre duas datas
+  const ultimo = (a, m) => new Date(a, m, 0).getDate();
+  const novoPeriodo = () => { const h = hoje(); return { modo: 'mes', mes: h.slice(0, 7), ano: h.slice(0, 4), ini: h.slice(0, 8) + '01', fim: h }; };
+  function intervalo(p) {
+    if (p.modo === 'ano') return { ini: p.ano + '-01-01', fim: p.ano + '-12-31', rotulo: 'Ano de ' + p.ano };
+    if (p.modo === 'datas') { const [i, f] = [p.ini, p.fim].sort(); return { ini: i, fim: f, rotulo: `${data(i)} a ${data(f)}` }; }
+    const [a, m] = p.mes.split('-').map(Number);
+    return { ini: p.mes + '-01', fim: `${p.mes}-${String(ultimo(a, m)).padStart(2, '0')}`, rotulo: new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) };
+  }
+  const seletorPeriodo = p => `<div class="card periodo no-print"><div class="chips">${[['mes', 'Mês'], ['ano', 'Ano'], ['datas', 'Entre datas']].map(([k, t]) => `<button type="button" class="chip ${p.modo === k ? 'on' : ''}" data-pmodo="${k}">${t}</button>`).join('')}</div>
+<div class="pctl">${p.modo === 'mes' ? `<button type="button" data-pnav="-1" aria-label="Anterior">‹</button><input type="month" data-pk="mes" value="${p.mes}"><button type="button" data-pnav="1" aria-label="Próximo">›</button>`
+    : p.modo === 'ano' ? `<button type="button" data-pnav="-1" aria-label="Anterior">‹</button><input type="number" inputmode="numeric" data-pk="ano" value="${p.ano}" min="2000" max="2100"><button type="button" data-pnav="1" aria-label="Próximo">›</button>`
+    : `<label class="campo"><span>De</span><input type="date" data-pk="ini" value="${p.ini}"></label><label class="campo"><span>Até</span><input type="date" data-pk="fim" value="${p.fim}"></label>`}</div>
+${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" class="btn mini sec" data-phoje>Voltar ao mês atual</button>' : ''}</div>`;
+  // liga os controles do seletor dentro de "el"; chama aoMudar() quando o período muda
+  function ligarPeriodo(el, p, aoMudar) {
+    const box = el.querySelector('.periodo'); if (!box) return;
+    box.addEventListener('click', e => {
+      const t = e.target, mo = t.closest('[data-pmodo]'), nv = t.closest('[data-pnav]');
+      if (mo) { p.modo = mo.dataset.pmodo; return aoMudar(); }
+      if (t.closest('[data-phoje]')) { Object.assign(p, novoPeriodo()); return aoMudar(); }
+      if (nv) { const n = +nv.dataset.pnav; if (p.modo === 'ano') p.ano = String(+p.ano + n); else { const [a, m] = p.mes.split('-').map(Number), d = new Date(a, m - 1 + n, 1); p.mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; } return aoMudar(); }
+    });
+    box.addEventListener('change', e => { const k = e.target.dataset.pk; if (!k || !e.target.value) return; p[k] = e.target.value; aoMudar(); });
+  }
+
   // ---- navegação (rotas por hash: #/clientes)
   const rotas = {}, provedoresLembrete = [], blocosInicio = [];
   const rota = (caminho, def) => rotas[caminho] = def;
@@ -152,5 +178,5 @@ const App = (() => {
     }
   }
   return { $, esc, moeda, data, dataHora, hoje, diasDesde, get cfg() { return cfg; }, setCfg, carregarCfg, aplicarTema,
-    toast, dialogo, confirmar, formulario, rota, ir, provedoresLembrete, blocosInicio, pedirPersistencia, iniciar };
+    novoPeriodo, intervalo, seletorPeriodo, ligarPeriodo, toast, dialogo, confirmar, formulario, rota, ir, provedoresLembrete, blocosInicio, pedirPersistencia, iniciar };
 })();

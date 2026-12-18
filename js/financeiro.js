@@ -67,8 +67,11 @@ ${qd.html}`;
     const pagar = async eid => {
       const x = calc(s, rs, ats, await DB.porIndice('pagamentos', 'servicoId', id), ex).porEx[eid];
       const r = await formulario('Registrar pagamento a ' + (ex[eid]?.nome || ''), [{ nome: 'valor', rotulo: 'Valor (R$)', tipo: 'number', obrig: true, padrao: x && x.saldo > 0 ? x.saldo : '' }, { nome: 'data', rotulo: 'Data', tipo: 'date', padrao: h, obrig: true },
-        { nome: 'forma', rotulo: 'Forma', tipo: 'select', opcoes: FORMAS, padrao: 'pix' }, { nome: 'obs', rotulo: 'Observação' }]);
-      if (r) await DB.salvar('pagamentos', { ...r, servicoId: id, executorId: +eid });
+        { nome: 'forma', rotulo: 'Forma', tipo: 'select', opcoes: FORMAS, padrao: 'pix' },
+        { nome: 'tipoCartao', rotulo: 'Tipo do cartão', tipo: 'select', opcoes: [['debito', 'Débito'], ['credito', 'Crédito']], padrao: 'debito', mostrarSe: 'forma', eq: 'cartao', grupo: true },
+        { nome: 'parcelas', rotulo: 'Número de parcelas', tipo: 'number', padrao: 1, mostrarSe: 'tipoCartao', eq: 'credito', grupo: true }, { nome: 'obs', rotulo: 'Observação' }]);
+      if (r) { const ct = r.forma === 'cartao', cr = ct && r.tipoCartao === 'credito';
+        await DB.salvar('pagamentos', { ...r, tipoCartao: ct ? r.tipoCartao : null, parcelas: cr ? Math.max(1, Math.floor(r.parcelas || 1)) : null, servicoId: id, executorId: +eid }); }
     };
     el.onclick = async e => {
       const rd = await qd.clique(e); if (rd !== null) { if (rd) App.ir(); return; }
@@ -98,7 +101,7 @@ ${qd.html}`;
         for (;;) {
           const pl = (await DB.porIndice('pagamentos', 'servicoId', id)).filter(p => p.executorId == eid).sort((a, b) => b.data.localeCompare(a.data)), x = calc(s, rs, ats, pl, ex).porEx[eid] || { devido: 0, pago: 0, saldo: 0 };
           const v = await Cad.ficha(ex[eid]?.nome || '', L('Devido', moeda(x.devido)) + L('Já pago', moeda(x.pago)) + L('Saldo a pagar', moeda(x.saldo), 1) + `<h2 style="margin-top:14px">Pagamentos</h2>` +
-            (pl.map(p => `<div class="linha"><span>${moeda(p.valor)}<small>${data(p.data)} · ${FN[p.forma] || ''}${p.obs ? ' · ' + esc(p.obs) : ''}</small></span><button value="delp:${p.id}" class="btn mini sec">Excluir</button></div>`).join('') || '<p class="dica">Nenhum pagamento registrado.</p>'), [['pagar', 'Registrar pagamento', '']]);
+            (pl.map(p => `<div class="linha"><span>${moeda(p.valor)}<small>${data(p.data)} · ${rotForma(p)}${p.obs ? ' · ' + esc(p.obs) : ''}</small></span><button value="delp:${p.id}" class="btn mini sec">Excluir</button></div>`).join('') || '<p class="dica">Nenhum pagamento registrado.</p>'), [['pagar', 'Registrar pagamento', '']]);
           if (v === 'pagar') await pagar(eid); else if (v.startsWith('delp:') && await confirmar('Excluir este pagamento?', 'Excluir', true)) await DB.excluir('pagamentos', +v.slice(5)); else break;
         }
         App.ir();
@@ -106,9 +109,31 @@ ${qd.html}`;
     };
   }
 
+  // ---------- movimento do período, separado por forma de pagamento
+  // chave da forma: cartão vira débito/crédito; formas de despesa sem par (boleto, transferência) ficam como estão
+  const FK = { dinheiro: 'Dinheiro', pix: 'Pix', debito: 'Cartão de débito', credito: 'Cartão de crédito', cartao: 'Cartão', boleto: 'Boleto', transferencia: 'Outros (transferência etc.)' }, ORDEM_FK = Object.keys(FK);
+  const chaveForma = r => r.forma === 'cartao' && (r.tipoCartao === 'debito' || r.tipoCartao === 'credito') ? r.tipoCartao : (FK[r.forma] ? r.forma : 'transferencia');
+  const porForma = l => { const g = {}; l.forEach(x => (g[chaveForma(x)] = g[chaveForma(x)] || []).push(x)); return ORDEM_FK.filter(k => g[k]).map(k => [k, FK[k], g[k], soma(g[k].map(x => +x.valor || 0))]); };
+  // d = resultado de tudo() + despesas. Devolve as listas do período e a origem de cada recebimento (pedido ou serviço avulso).
+  function movimento(d, ini, fim) {
+    const sm = mapa(d.ss), dentro = x => !!x && x >= ini && x <= fim;
+    const origem = r => r.orcamentoId || sm[r.servicoId]?.orcamentoId ? 'pedido' : 'avulso';
+    const rec = d.rs.filter(r => r.status === 'recebido' && dentro(r.dataRecebida)).sort((a, b) => a.dataRecebida.localeCompare(b.dataRecebida));
+    const pag = d.ps.filter(p => dentro(p.data)).sort((a, b) => a.data.localeCompare(b.data));
+    const desp = (d.dsp || []).filter(x => dentro(x.data)).sort((a, b) => a.data.localeCompare(b.data));
+    const pagT = pag.filter(p => d.ex[p.executorId]?.tipo === 'terceiro'), pagA = pag.filter(p => d.ex[p.executorId]?.tipo !== 'terceiro');
+    const t = l => arred(soma(l.map(x => +x.valor || 0)));
+    return { rec, pag, pagT, pagA, desp, origem, recPed: t(rec.filter(r => origem(r) === 'pedido')), recAv: t(rec.filter(r => origem(r) === 'avulso')),
+      totRec: t(rec), totPagT: t(pagT), totPagA: t(pagA), totDesp: t(desp), saldo: arred(t(rec) - t(pag) - t(desp)) };
+  }
+  const per = App.novoPeriodo();
+  // grupos por forma, cada um abre a lista dos lançamentos
+  const blocoFormas = (l, linhaDe, vazio) => porForma(l).map(([k, n, itens, v]) => `<details class="forma f-${k}"><summary><span>${esc(n)} <small>${itens.length} lançamento(s)</small></span><b>${moeda(v)}</b></summary>${itens.map(linhaDe).join('')}</details>`).join('') || `<p class="dica">${vazio}</p>`;
+
   // ---------- visão geral
   async function principal(el) {
-    const { ss, rs, ps, ats, ex, cm } = await tudo(), h = hoje(); let aReceber = 0, aRepT = 0, aRepA = 0; const saldos = [], reps = [];
+    const d = await tudo(); d.dsp = await DB.todos('despesas');
+    const { ss, rs, ps, ats, ex, cm, om } = d, h = hoje(), iv = App.intervalo(per), mv = movimento(d, iv.ini, iv.fim); let aReceber = 0, aRepT = 0, aRepA = 0; const saldos = [], reps = [];
     for (const s of ss.filter(x => x.status !== 'cancelado')) {
       const c = calc(s, rs.filter(r => r.servicoId === s.id), ats.filter(a => a.servicoId === s.id), ps.filter(p => p.servicoId === s.id), ex);
       if (c.saldo > 0.005) { aReceber += c.saldo; saldos.push({ s, c }); }
@@ -116,9 +141,22 @@ ${qd.html}`;
     }
     const sm = mapa(ss), prev = rs.filter(r => r.status === 'previsto' && sm[r.servicoId] && sm[r.servicoId].status !== 'cancelado').sort((a, b) => a.vencimento.localeCompare(b.vencimento));
     const link = (s, esq, dir) => `<a class="linha" href="#/fin-servico?id=${s.id}"><span>${esq}</span><b>${dir}</b></a>`, nome = s => esc(`${Srv.rotulo(s)} · ${cm[s.clienteId]?.nome || ''}`);
-    el.innerHTML = `<div class="card"><h2>Resumo</h2>${L('A receber (saldo dos serviços)', moeda(aReceber), 1)}${L('Parcelas vencidas', moeda(soma(prev.filter(r => r.vencimento < h).map(r => r.valor))), 1)}${L('A repassar aos terceirizados', moeda(aRepT), 1)}${L('A pagar a auxiliares', moeda(aRepA), 1)}</div>
+    const smx = mapa(ss), quem = r => { const s = smx[r.servicoId], o = om[r.orcamentoId] || (s && om[s.orcamentoId]); return esc(`${o ? 'Pedido ' + o.numero : s ? 'Avulso ' + Srv.rotulo(s) : ''} · ${cm[(s || o)?.clienteId]?.nome || ''}`); };
+    const hrefRec = r => r.servicoId ? '#/fin-servico?id=' + r.servicoId : '#/orcamento?id=' + r.orcamentoId;
+    const linRec = r => `<a class="linha" href="${hrefRec(r)}"><span>${quem(r)}<small>${data(r.dataRecebida)} · ${mv.origem(r) === 'pedido' ? 'Pedido' : 'Serviço avulso'} · ${esc(rotForma(r))}</small></span><b>${moeda(r.valor)}</b></a>`;
+    const linPag = p => `<a class="linha" href="#/fin-servico?id=${p.servicoId}"><span>${esc(ex[p.executorId]?.nome || '?')}<small>${data(p.data)} · ${smx[p.servicoId] ? esc(Srv.rotulo(smx[p.servicoId]) + ' · ' + (cm[smx[p.servicoId].clienteId]?.nome || '')) : ''} · ${esc(rotForma(p))}</small></span><b>${moeda(p.valor)}</b></a>`;
+    const linDesp = x => `<div class="linha"><span>${esc(x.descricao)}<small>${data(x.data)} · ${esc(Desp.CN[x.categoria] || '')} · ${esc(Desp.FN[x.forma] || '')}</small></span><b>${moeda(x.valor)}</b></div>`;
+    el.innerHTML = `${App.seletorPeriodo(per)}
+<div class="card"><h2>Movimento: ${esc(iv.rotulo.charAt(0).toUpperCase() + iv.rotulo.slice(1))}</h2>${L('Recebido de pedidos', moeda(mv.recPed))}${L('Recebido de serviços avulsos', moeda(mv.recAv))}${L('Total recebido', moeda(mv.totRec), 1)}
+  ${L('(−) Pago a terceirizados', moeda(mv.totPagT))}${L('(−) Pago a auxiliares', moeda(mv.totPagA))}${L('(−) Despesas', moeda(mv.totDesp))}${L('Saldo do período', moeda(mv.saldo), 1)}</div>
+<div class="card"><h2>Recebido por forma de pagamento</h2>${blocoFormas(mv.rec, linRec, 'Nenhum recebimento no período.')}</div>
+<div class="card bloco-terc"><h2>Pago a TERCEIRIZADOS por forma</h2>${blocoFormas(mv.pagT, linPag, 'Nenhum pagamento a terceirizados no período.')}</div>
+${mv.pagA.length ? `<div class="card"><h2>Pago a auxiliares por forma</h2>${blocoFormas(mv.pagA, linPag, '')}</div>` : ''}
+${mv.desp.length ? `<div class="card"><h2>Despesas por forma</h2>${blocoFormas(mv.desp, linDesp, '')}<a class="btn mini sec" style="margin-top:10px" href="#/despesas">Abrir despesas</a></div>` : ''}
+<div class="card"><h2>Pendências (todas as datas)</h2>${L('A receber (saldo dos serviços)', moeda(aReceber), 1)}${L('Parcelas vencidas', moeda(soma(prev.filter(r => r.vencimento < h).map(r => r.valor))), 1)}${L('A repassar aos terceirizados', moeda(aRepT), 1)}${L('A pagar a auxiliares', moeda(aRepA), 1)}</div>
 <div class="card"><h2>Recebimentos previstos</h2>${prev.map(r => link(sm[r.servicoId], `${nome(sm[r.servicoId])}<small>${r.vencimento < h ? 'Vencido em ' : 'Vence em '}${data(r.vencimento)}</small>`, moeda(r.valor))).join('') || '<p class="dica">Nenhuma parcela prevista.</p>'}</div>
 ${[['terceiro', 'Repasses a TERCEIRIZADOS'], ['auxiliar', 'Pagamentos a auxiliares']].map(([t, tt]) => `<div class="card"><h2>${tt}</h2>${reps.filter(r => ex[r.eid]?.tipo === t).map(({ s, eid, x }) => link(s, `${esc(ex[eid]?.nome || '?')}<small>${nome(s)}</small>`, moeda(x.saldo))).join('') || '<p class="dica">Nada a pagar.</p>'}</div>`).join('')}`;
+    App.ligarPeriodo(el, per, () => principal(el));
   }
 
   // ---------- relatórios mensais
@@ -163,7 +201,7 @@ ${secaoExec}
 ${L('Recebido no mês', moeda(soma(rec.map(r => +r.valor))), 1)}${L('Pago a terceiros e auxiliares', moeda(soma(pag.map(p => +p.valor))), 1)}${L('Saldo do mês (antes das despesas)', moeda(soma(rec.map(r => +r.valor)) - soma(pag.map(p => +p.valor))), 1)}${L('Previsto a receber (vence no mês)', moeda(soma(pend.map(r => +r.valor))), 1)}
 ${secaoLucro}
 <h3>Recebimentos</h3>${rec.map(r => tr({ e: cl(sm[r.servicoId] || om[r.orcamentoId]), s: data(r.dataRecebida) + ' · ' + (rotForma(r)), d: moeda(r.valor) })).join('') || '<p class="dica">Nenhum recebimento.</p>'}
-<h3>Pagamentos</h3>${pag.map(p => tr({ e: esc(rotExec(ex[p.executorId])), s: data(p.data) + ' · ' + cl(sm[p.servicoId]) + ' · ' + (FN[p.forma] || ''), d: moeda(p.valor) })).join('') || '<p class="dica">Nenhum pagamento.</p>'}</article>
+<h3>Pagamentos</h3>${pag.map(p => tr({ e: esc(rotExec(ex[p.executorId])), s: data(p.data) + ' · ' + cl(sm[p.servicoId]) + ' · ' + rotForma(p), d: moeda(p.valor) })).join('') || '<p class="dica">Nenhum pagamento.</p>'}</article>
 <div class="no-print"><button class="btn sec" data-p>Imprimir / salvar como PDF</button></div>`;
     const troca = v => { mes = v; relatorios(el); };
     el.querySelector('#mes').onchange = e => e.target.value && troca(e.target.value);
@@ -179,5 +217,5 @@ ${secaoLucro}
   App.rota('financeiro', { titulo: 'Financeiro', render: principal });
   App.rota('fin-servico', { titulo: 'Financeiro do serviço', nav: 'servicos', render: servico });
   App.rota('relatorios', { titulo: 'Relatórios mensais', render: relatorios });
-  return { calc, formPagamento, padroesPag, rotForma };
+  return { calc, formPagamento, padroesPag, rotForma, movimento, porForma, blocoFormas, FK };
 })();
