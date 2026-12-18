@@ -159,6 +159,7 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
     $('#voltar').hidden = aba; paiAtual = r.voltar || (r.nav && r.nav !== 'mais' ? r.nav : 'mais');
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.r === (NAV.includes(ativa) ? ativa : 'mais')));
     const el = $('#tela'); el.innerHTML = '';
+    el.onclick = el.onchange = el.oninput = el.onkeydown = null; // cada tela liga os seus; sem isto, o da tela anterior continuaria ativo (ex.: Agenda abria "Nova visita" em Serviços)
     try { await r.render(el); } catch (e) { el.innerHTML = `<div class="alerta">Não foi possível abrir esta tela: ${esc(e.message || e)}</div>`; console.error(e); }
     window.scrollTo(0, 0);
   }
