@@ -1,15 +1,16 @@
 // Etapa 4: orçamentos, modelos recorrentes e orçamento simplificado para o cliente.
 const Orc = (() => {
   const { esc, moeda, data, toast, confirmar, formulario, hoje } = App;
-  const STATUS = { rascunho: 'Orçamento', enviado: 'Enviado ao cliente', aprovado: 'Aprovado pelo cliente', concluido: 'Concluído', recusado: 'Recusado', expirado: 'Expirado' };
-  // Progressão visual da situação (cores do infográfico): 4 etapas; recusado/expirado ficam fora do fluxo.
-  const FLUXO = ['rascunho', 'enviado', 'aprovado', 'concluido'];
-  const ETAPA = { rascunho: 'Orçamento', enviado: 'Enviado', aprovado: 'Aprovado', concluido: 'Concluído' };
+  const STATUS = { rascunho: 'Orçamento', enviado: 'Enviado ao cliente', aprovado: 'Aprovado pelo cliente', execucao: 'Em execução', concluido: 'Concluído', recusado: 'Recusado', expirado: 'Expirado' };
+  // Progressão visual da situação (cores do infográfico): 5 etapas; recusado/expirado ficam fora do fluxo.
+  const FLUXO = ['rascunho', 'enviado', 'aprovado', 'execucao', 'concluido'];
+  const ETAPA = { rascunho: 'Orçamento', enviado: 'Enviado', aprovado: 'Aprovado', execucao: 'Em execução', concluido: 'Concluído' };
   const SVG = d => `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const ICO = {
     rascunho: SVG('<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/>'),
     enviado: SVG('<path d="M21 3L3 11l7 3 3 7z"/><path d="M10 14l11-11"/>'),
     aprovado: SVG('<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>'),
+    execucao: SVG('<path d="M14 6l4 4"/><path d="M3 21l3-1 10-10-3-3L3 17z"/><path d="M15 3l6 6"/>'),
     concluido: SVG('<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>')
   };
   const progresso = (status, clicavel) => {
@@ -395,7 +396,7 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
   App.blocosInicio?.push(async () => {
     await expirar();
     const [os, cs] = await Promise.all([DB.todos('orcamentos'), DB.todos('clientes')]), nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
-    const l = os.filter(o => ['rascunho', 'enviado', 'aprovado'].includes(o.status)).sort((a, b) => FLUXO.indexOf(a.status) - FLUXO.indexOf(b.status) || b.numero.localeCompare(a.numero));
+    const l = os.filter(o => ['rascunho', 'enviado', 'aprovado', 'execucao'].includes(o.status)).sort((a, b) => FLUXO.indexOf(a.status) - FLUXO.indexOf(b.status) || b.numero.localeCompare(a.numero));
     return `<div class="card"><h2>Pedidos em aberto</h2>${l.slice(0, 8).map(o => `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}</small><span class="etq st">${ETAPA[o.status]}</span>${miniProg(o.status)}</span><span>›</span></a>`).join('') || '<p class="dica">Nenhum pedido em aberto.</p>'}
 ${l.length > 8 ? `<a class="btn mini sec" href="#/orcamentos">Ver todos (${l.length})</a>` : ''}<div class="legenda">${FLUXO.map(k => `<span class="etq st s-${k}">${ETAPA[k]}</span>`).join('')}</div></div>`;
   });

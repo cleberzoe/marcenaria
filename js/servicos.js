@@ -28,8 +28,9 @@ const Srv = (() => {
     return sid;
   }
 
-  // mantém a situação do pedido de origem em dia com o serviço (concluir → Concluído; reabrir → Aprovado)
-  const sitPedido = async (s, st) => { if (!s.orcamentoId) return; const o = await DB.obter('orcamentos', s.orcamentoId); if (o && o.status !== st) { o.status = st; await DB.salvar('orcamentos', o); } };
+  // mantém a situação do pedido de origem em dia com o serviço (iniciar atividade → Em execução; concluir → Concluído; reabrir → Em execução)
+  // "so" limita a troca a pedidos que estão nessa situação (ex.: só passa para Em execução quem está Aprovado)
+  const sitPedido = async (s, st, so) => { if (!s.orcamentoId) return; const o = await DB.obter('orcamentos', s.orcamentoId); if (o && o.status !== st && (!so || o.status === so)) { o.status = st; await DB.salvar('orcamentos', o); } };
 
   // ---------- lista
   let filtro = 'andamento';
@@ -89,7 +90,7 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
         const v = await Cad.ficha(a.descricao, `<p>${esc(ex[a.executorId]?.nome || '')} · ${moeda(a.valor)}</p>`, [
           ...(a.status === 'pendente' ? [['andamento', 'Iniciar atividade', '']] : []), ...(a.status !== 'concluida' ? [['concluida', 'Marcar como concluída', a.status === 'pendente' ? 'sec' : '']] : [['pendente', 'Reabrir atividade', '']]),
           ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']]);
-        if (['pendente', 'andamento', 'concluida'].includes(v)) { a.status = v; await DB.salvar('atividades', a); }
+        if (['pendente', 'andamento', 'concluida'].includes(v)) { a.status = v; await DB.salvar('atividades', a); if (v !== 'pendente' && s.status === 'andamento') await sitPedido(s, 'execucao', 'aprovado'); }
         else if (v === 'editar') await form(a);
         else if (v === 'excluir' && await confirmar('Excluir esta atividade?', 'Excluir', true)) await DB.excluir('atividades', a.id);
         else return;
@@ -105,7 +106,7 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
         await DB.salvar('servicos', s); await sitPedido(s, 'concluido'); toast(s.orcamentoId ? 'Serviço concluído. O pedido passou para “Concluído”.' : 'Serviço concluído.'); App.ir();
       }
       else if (a === 'cancelar' && await confirmar('Cancelar este serviço?', 'Cancelar serviço', true)) { s.status = 'cancelado'; s.dataCancelamento = hoje(); await DB.salvar('servicos', s); App.ir(); }
-      else if (a === 'reabrir') { Object.assign(s, { status: 'andamento', dataConclusao: null, garantiaAte: null, dataCancelamento: null }); await DB.salvar('servicos', s); await sitPedido(s, 'aprovado'); App.ir(); }
+      else if (a === 'reabrir') { Object.assign(s, { status: 'andamento', dataConclusao: null, garantiaAte: null, dataCancelamento: null }); await DB.salvar('servicos', s); await sitPedido(s, 'execucao'); App.ir(); }
       else if (a === 'editar') {
         const r = await formulario('Editar serviço', [{ nome: 'descricao', rotulo: 'Descrição', obrig: true }, { nome: 'valorTotal', rotulo: 'Valor total (R$)', tipo: 'number', obrig: true }, { nome: 'dataInicio', rotulo: 'Início', tipo: 'date' }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number' }], s);
         if (r) { Object.assign(s, r); if (s.dataConclusao && s.garantiaDias) s.garantiaAte = Orc.addDias(s.dataConclusao, s.garantiaDias); await DB.salvar('servicos', s); App.ir(); }
