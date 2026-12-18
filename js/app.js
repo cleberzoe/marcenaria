@@ -112,7 +112,7 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
   const MENU = [
     ['Cadastros', [['clientes', 'Clientes', 3], ['terceirizados', 'Terceirizados', 3], ['auxiliares', 'Auxiliares', 3], ['materiais', 'Materiais e cotações', 3], ['tipos', 'Tipos de serviço', 3]]],
     ['Pedidos', [['modelos', 'Pedidos recorrentes', 4]]],
-    ['Financeiro e relatórios', [['financeiro', 'Financeiro', 6], ['despesas', 'Despesas', 6], ['relatorios', 'Relatórios mensais', 6]]],
+    ['Financeiro e relatórios', [['financeiro', 'Financeiro', 6], ['despesas', 'Despesas', 6], ['relatorios', 'Relatórios (analítico e sintético)', 6]]],
     ['Sistema', [['config', 'Configurações', 2]]]
   ];
   const TITULOS = { orcamentos: ['Pedidos', 4], servicos: ['Serviços', 5], agenda: ['Agenda', 5] };

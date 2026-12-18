@@ -128,3 +128,7 @@ details.forma .linha{padding-left:14px}
 .f-dinheiro{--fc:#2E7D4F}.f-pix{--fc:#1E9E8F}.f-debito{--fc:#2B6CB0}.f-credito{--fc:#8B3FA0}.f-cartao{--fc:#5A67D8}.f-boleto{--fc:#B8892B}.f-transferencia{--fc:#6B7280}
 .linha>span:first-child{flex:1 1 60%;min-width:0}
 .chips.wrap{flex-wrap:wrap;overflow:visible}
+.doc h4{font-size:.92rem;margin:10px 0 2px;color:#444}
+.doc .sec-an{margin-top:22px;padding-top:12px;border-top:2px solid #111}
+.doc .linha small{color:#555}
+.forma-tot{border-left:5px solid var(--fc);padding-left:8px}
