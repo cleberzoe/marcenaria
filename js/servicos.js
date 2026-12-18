@@ -22,7 +22,7 @@ const Srv = (() => {
       materiais: st.mats.map(m => ({ item: m.item, qtd: m.qtd, unidade: m.unidade, preco: m.preco })) });
     for (const [i, a] of st.ats.entries())
       await DB.salvar('atividades', { servicoId: sid, descricao: a.descricao, tipoServicoId: a.tipoServicoId, executorId: a.executorId, valor: a.valor, repasseTipo: a.repasseTipo, repasseValor: a.repasseValor,
-        repasse: c.rep[i], prazo: null, status: 'pendente', statusTerceiro: a.statusTerceiro || 'na' });
+        repasse: c.rep[i], prazo: null, status: 'pendente', statusTerceiro: a.statusTerceiro || 'na', fotos: a.fotos || [] });
     for (const r of await DB.porIndice('recebimentos', 'orcamentoId', o.id)) { r.servicoId = sid; await DB.salvar('recebimentos', r); } // pagamentos do pedido passam para o serviço
     o.servicoId = sid; o.status = 'aprovado'; await DB.salvar('orcamentos', o);
     return sid;
@@ -61,14 +61,14 @@ const Srv = (() => {
     const dif = Math.abs(soma(ats.map(a => +a.valor || 0)) - (s.valorTotal || 0)) > 0.005;
     const L = (r, v) => v ? `<div class="linha"><span>${r}</span><b>${v}</b></div>` : '';
     const lT = a => ex[a.executorId]?.tipo === 'terceiro';
-    const linA = a => `<div class="linha" data-at="${a.id}" role="button" tabindex="0" style="cursor:pointer"><span>${lT(a) ? '<span class="tag">TERCEIRIZADO</span>' : ''}${esc(a.descricao)}<small>${esc(tn[a.tipoServicoId] || '')} · ${lT(a) ? 'Terceirizado: ' : ''}${esc(ex[a.executorId]?.nome || '?')} · ${moeda(a.valor)}${lT(a) ? ` · repasse ${moeda(a.repasse)} · ${Orc.STT[a.statusTerceiro]}` : (a.repasse ? ` · combinado ${moeda(a.repasse)}` : '')}${a.prazo ? ' · prazo ' + data(a.prazo) : ''}</small></span><b>${STA[a.status]}</b></div>`;
+    const linA = a => `<div class="linha" data-at="${a.id}" role="button" tabindex="0" style="cursor:pointer"><span>${lT(a) ? '<span class="tag">TERCEIRIZADO</span>' : ''}${esc(a.descricao)}<small>${esc(tn[a.tipoServicoId] || '')} · ${lT(a) ? 'Terceirizado: ' : ''}${esc(ex[a.executorId]?.nome || '?')} · ${moeda(a.valor)}${lT(a) ? ` · repasse ${moeda(a.repasse)} · ${Orc.STT[a.statusTerceiro]}` : (a.repasse ? ` · combinado ${moeda(a.repasse)}` : '')}${a.prazo ? ' · prazo ' + data(a.prazo) : ''}</small>${Cad.miniFotos(a.fotos)}</span><b>${STA[a.status]}</b></div>`;
     const prop = ats.filter(a => !lT(a)), terc = ats.filter(lT);
     const blocoAt = (prop.length ? '<h3 style="margin:6px 0">Execução própria e auxiliares</h3>' + prop.map(linA).join('') : '') +
       (terc.length ? `<div class="bloco-terc"><h3 style="margin:6px 0">Executados por TERCEIRIZADOS</h3>${terc.map(linA).join('')}<div class="linha"><span>Total de repasse aos terceirizados</span><b>${moeda(soma(terc.map(a => +a.repasse || 0)))}</b></div></div>` : '') || '<p class="dica">Nenhuma atividade.</p>';
     el.innerHTML = `<div class="card"><h2>${esc(rotulo(s))} · ${esc(s.descricao || '')}</h2>
   ${L('Cliente', esc(c.nome || ''))}${L('Situação', ST[s.status])}${L('Início', data(s.dataInicio))}${L('Conclusão', data(s.dataConclusao))}${L('Garantia até', data(s.garantiaAte))}${L('Valor total', moeda(s.valorTotal))}
   ${dif ? `<p class="dica">As atividades somam ${moeda(soma(ats.map(a => +a.valor || 0)))}, diferente do valor total.</p>` : ''}</div>
-<div class="card"><h2>Atividades</h2>${blocoAt}
+<div class="card"><h2>Atividades</h2>${blocoAt}${ats.length ? '<p class="dica">Toque numa atividade para ver ou adicionar fotos do local.</p>' : ''}
   <button class="btn sec" data-a="addAt">+ Adicionar atividade</button><a class="btn mini sec" style="margin-top:10px" href="#/terceirizados">Cadastro de terceirizados</a></div>
 ${(s.materiais || []).length ? `<div class="card"><h2>Materiais</h2>${s.materiais.map(m => `<div class="linha"><span>${esc(m.item)}</span><span>${m.qtd} ${esc(m.unidade)}</span></div>`).join('')}<p class="dica">Fornecidos por: ${esc(Orc.FORN[s.fornecedor] || '')}</p></div>` : ''}
 <div class="card"><h2>Documentos e agenda</h2><a class="btn" href="#/fin-servico?id=${id}">Financeiro do serviço</a><a class="btn sec" href="#/os-interna?id=${id}">Ordem de serviço interna</a>
@@ -87,9 +87,10 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
       const row = e.target.closest('[data-at]'), b = e.target.closest('[data-a]');
       if (row) {
         const a = ats.find(x => x.id == row.dataset.at);
-        const v = await Cad.ficha(a.descricao, `<p>${esc(ex[a.executorId]?.nome || '')} · ${moeda(a.valor)}</p>`, [
+        const v = await Cad.fichaComFotos(a.descricao, `<p>${esc(ex[a.executorId]?.nome || '')} · ${moeda(a.valor)}</p>`, a, [
           ...(a.status === 'pendente' ? [['andamento', 'Iniciar atividade', '']] : []), ...(a.status !== 'concluida' ? [['concluida', 'Marcar como concluída', a.status === 'pendente' ? 'sec' : '']] : [['pendente', 'Reabrir atividade', '']]),
-          ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']]);
+          ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']], x => DB.salvar('atividades', x), 'Fotos do local onde será executado');
+        if (v === 'fotos') return App.ir();
         if (['pendente', 'andamento', 'concluida'].includes(v)) { a.status = v; await DB.salvar('atividades', a); if (v !== 'pendente' && s.status === 'andamento') await sitPedido(s, 'execucao', 'aprovado'); }
         else if (v === 'editar') await form(a);
         else if (v === 'excluir' && await confirmar('Excluir esta atividade?', 'Excluir', true)) await DB.excluir('atividades', a.id);
@@ -143,6 +144,7 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
   <p><b>Cliente:</b> ${esc(c.nome || '')}${c.telefone ? ' · ' + esc(c.telefone) : ''}${c.endereco ? '<br>' + esc(c.endereco).replace(/\n/g, '<br>') : ''}</p>
   <p><b>Serviço:</b> ${esc(s.descricao || '')}<br>Início: ${data(s.dataInicio)} · Situação: ${ST[s.status]}</p>
   <h3>Atividades</h3>${tab(['Atividade', 'Executor', 'Prazo', 'Valor', 'Repasse'], ats.map(a => [esc(a.descricao) + `<br><small>${esc(tn[a.tipoServicoId] || '')}</small>`, (ex[a.executorId]?.tipo === 'terceiro' ? '<b>TERCEIRIZADO:</b> ' : '') + esc(ex[a.executorId]?.nome || ''), data(a.prazo) || '-', moeda(a.valor), a.repasse ? moeda(a.repasse) + (ex[a.executorId]?.tipo === 'auxiliar' ? ' (aux.)' : '') : '-']))}
+  ${ats.some(a => a.fotos?.length) ? `<h3>Fotos do local</h3>${ats.filter(a => a.fotos?.length).map(a => `<div class="doc-foto"><b>${esc(a.descricao)}</b>${App.galeria(a.fotos)}</div>`).join('')}` : ''}
   ${mats.length ? `<h3>Materiais (fornecidos por: ${esc(Orc.FORN[s.fornecedor] || '')})</h3>${tab(['Item', 'Qtd', 'Unit.', 'Total'], mats.map(m => [esc(m.item), `${m.qtd} ${esc(m.unidade)}`, moeda(m.preco), moeda(m.qtd * m.preco)]))}` : ''}
   <p class="d" style="font-size:1.15rem"><b>Valor total: ${moeda(s.valorTotal)}</b></p>${s.obs ? `<p><b>Obs.:</b> ${esc(s.obs)}</p>` : ''}
   ${assin('Responsável', 'Cliente')}</article>${rodape()}`;
@@ -154,7 +156,7 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
     const d = await base(), eid = +param('e'); if (!d) return el.innerHTML = '<div class="alerta">Serviço não encontrado.</div>';
     const { s, c, ex, tn } = d, ats = d.ats.filter(a => a.executorId === eid), t = ex[eid] || {}, e = App.cfg, mats = s.materiais || [];
     const total = soma(ats.map(a => +a.repasse || 0)), forn = Orc.FORN[s.fornecedor] || '';
-    const txt = [`*Ordem de serviço ${rotulo(s)}*${e.empresaNome ? ' - ' + e.empresaNome : ''}`, `Para: ${t.nome}`, `Cliente: ${c.nome || ''}`, c.endereco ? 'Endereço: ' + c.endereco : '', e.mostrarTelOS && c.telefone ? 'Telefone do cliente: ' + c.telefone : '',
+    const txt = [`*Ordem de serviço ${rotulo(s)}*${e.empresaNome ? ' - ' + e.empresaNome : ''}`, `Para: ${t.nome}`, `Cliente: ${c.nome || ''}`, c.endereco ? 'Endereço: ' + c.endereco : '', c.maps ? 'Localização: ' + Cad.mapaCliente(c) : '', e.mostrarTelOS && c.telefone ? 'Telefone do cliente: ' + c.telefone : '',
       s.descricao || '', '', '*Atividades*', ...ats.map(a => `• ${a.descricao}${a.prazo ? ' (prazo ' + data(a.prazo) + ')' : ''}: ${moeda(a.repasse)}`), `*Total a receber: ${moeda(total)}*`].filter(x => x !== '' || true).join('\n');
     el.innerHTML = `${barra(s.id)}<article class="doc" style="margin-top:12px">${cab(e)}
   <h2 style="margin-top:16px">Ordem de serviço nº ${esc(rotulo(s))} — terceirizado</h2>
@@ -163,6 +165,7 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
   <p><b>Serviço:</b> ${esc(s.descricao || '')}</p>
   <h3>Atividades</h3>${tab(['Atividade', 'Prazo', 'Valor a receber'], ats.map(a => [esc(a.descricao), data(a.prazo) || '-', moeda(a.repasse)]))}
   <p class="d" style="font-size:1.15rem"><b>Total a receber: ${moeda(total)}</b></p>
+  ${ats.some(a => a.fotos?.length) ? `<h3>Fotos do local</h3>${ats.filter(a => a.fotos?.length).map(a => `<div class="doc-foto"><b>${esc(a.descricao)}</b>${App.galeria(a.fotos)}</div>`).join('')}` : ''}
   ${mats.length ? `<h3>Materiais (fornecidos por: ${esc(forn)})</h3><p>${mats.map(m => `${esc(m.item)} — ${m.qtd} ${esc(m.unidade)}`).join('<br>')}</p>` : ''}
   ${assin('Marcenaria', esc(t.nome || 'Terceirizado'))}</article>
 ${rodape(`<a class="btn" data-w target="_blank" rel="noopener" href="${esc((t.telefone ? Cad.zap(t.telefone) : 'https://wa.me/') + '?text=' + encodeURIComponent(txt))}">Enviar pelo WhatsApp</a>`)}`;

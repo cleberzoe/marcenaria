@@ -19,6 +19,10 @@ const Orc = (() => {
 <span class="pb">${j < i ? SVG('<path d="M6 12.5l4 4 8-9"/>') : ICO[k]}</span><span class="pl"><i></i></span><span class="pn">0${j + 1}</span><span class="pt">${ETAPA[k]}</span></${fim}>`).join('')}</div>` +
       (i < 0 ? `<p class="prog-fora s-${status}">Pedido ${esc(STATUS[status] || status).toLowerCase()}: fora do fluxo. Toque numa etapa para retomar.</p>` : '');
   };
+  // Prioridade escolhida pelo usuário: ordena a lista "Pedidos em aberto" da tela inicial
+  const PRIO = { urgente: 'Urgente', alta: 'Alta', normal: 'Normal', baixa: 'Baixa' }, PRIO_ORD = Object.keys(PRIO);
+  const prioDe = o => PRIO[o.prioridade] ? o.prioridade : 'normal';
+  const etqPrio = (o, btn) => { const p = prioDe(o); return btn ? `<button type="button" class="prio p-${p}" data-prio="${o.id}" aria-label="Prioridade ${PRIO[p]}: tocar para mudar">${p === 'normal' ? '☆' : '★'} ${PRIO[p]}</button>` : p === 'normal' ? '' : `<span class="prio p-${p}">★ ${PRIO[p]}</span>`; };
   const miniProg = status => { const i = FLUXO.indexOf(status); return `<span class="mprog" aria-hidden="true">${FLUXO.map((k, j) => `<i class="s-${k}${i >= 0 && j <= i ? ' on' : ''}"></i>`).join('')}</span>`; };
   const STT = { na: 'Não se aplica', pendente: 'Ainda não enviado ao terceirizado', enviado: 'Enviado ao terceirizado', aprovado: 'Aprovado pelo terceirizado', recusado: 'Recusado pelo terceirizado' };
   const FORN = { marceneiro: 'Marceneiro (eu compro)', cliente: 'Cliente (ele compra)', na: 'Não se aplica' };
@@ -42,7 +46,7 @@ const Orc = (() => {
     const tc = totalCartao(o, total), ps = parcelas(tc, o.pagParcelas), n = ps.length;
     return `Cartão de crédito em ${n}x de ${moeda(ps[0])}${ps[n - 1] !== ps[0] ? ` (última de ${moeda(ps[n - 1])})` : ''}, total no cartão ${moeda(tc)}`;
   };
-  const novo = () => ({ data: hoje(), validade: addDias(hoje(), App.cfg.validadeDias || 30), status: 'rascunho', fornecedor: 'marceneiro',
+  const novo = () => ({ prioridade: 'normal', data: hoje(), validade: addDias(hoje(), App.cfg.validadeDias || 30), status: 'rascunho', fornecedor: 'marceneiro',
     garantiaDias: App.cfg.garantiaDias ?? null, pagForma: '', pagParcelas: null, pagTotalCartao: null, ajusteSinal: -1, ajusteModo: 'valor', ajusteValor: null, condicoes: '', obs: '', descricao: '' });
 
   // Totais e repasses. exMap = {id: executor}. Materiais só entram no total se o marceneiro os fornece.
@@ -153,7 +157,7 @@ const Orc = (() => {
       <select id="fil" style="margin-top:12px"><option value="">Todas as situações (menos canceladas)</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <div class="card" style="margin-top:12px">${l.map(o => { const c = calcular(o, ats.filter(a => a.orcamentoId === o.id), mats.filter(m => m.orcamentoId === o.id));
         const pg = etqPag(pagoDe(rcs.filter(r => r.status === 'recebido' && (r.orcamentoId === o.id || (o.servicoId && r.servicoId === o.servicoId)))), c.total);
-        return `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}${o.validade && (o.status === 'enviado' || o.status === 'rascunho') ? ' · até ' + data(o.validade) : ''}</small><span class="etq st">${STATUS[o.status]}</span>${miniProg(o.status)}</span><span style="text-align:right"><b>${moeda(c.total)}</b><br><span class="etq ${pg[0]}">${pg[1]}</span></span></a>`; }).join('')
+        return `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}${o.validade && (o.status === 'enviado' || o.status === 'rascunho') ? ' · até ' + data(o.validade) : ''}</small><span class="etq st">${STATUS[o.status]}</span> ${etqPrio(o)}${miniProg(o.status)}</span><span style="text-align:right"><b>${moeda(c.total)}</b><br><span class="etq ${pg[0]}">${pg[1]}</span></span></a>`; }).join('')
         || `<div class="vazio">${os.length ? 'Nenhum pedido nesta situação.' : 'Nenhum pedido ainda. Toque em “Novo pedido”.'}</div>`}</div>`;
     el.querySelector('#fil').onchange = e => { filtro = e.target.value; lista(el); };
   }
@@ -208,7 +212,7 @@ const Orc = (() => {
       const hh = hoje(), cmv = Object.fromEntries(clientes.map(x => [x.id, x])), vv = st.vis || [], vAg = vv.filter(v => v.status === 'agendada').sort(Agenda.asc), vRe = vv.filter(v => v.status === 'realizada').sort(Agenda.desc), vCa = vv.filter(v => v.status === 'cancelada').sort(Agenda.desc);
       const bloco = (t, l) => l.length ? `<h3 style="margin:10px 0 6px">${t}</h3>` + l.map(v => Agenda.linha(v, cmv, hh, true)).join('') : '';
       const visHtml = `<div class="card"><h2>Visitas do cliente</h2>${o.clienteId ? `<button class="btn" data-a="visita">+ Agendar visita</button>${bloco('Agendadas', vAg)}${bloco('Histórico: realizadas', vRe)}${bloco('Canceladas', vCa)}${vv.length ? '' : '<p class="dica">Nenhuma visita deste cliente ainda.</p>'}<a class="btn mini sec" style="margin-top:10px" href="#/agenda">Abrir a Agenda</a>` : '<p class="dica">Escolha o cliente para agendar visitas.</p>'}</div>`;
-      const lin = (a, i) => { const t = exMap[a.executorId]?.tipo === 'terceiro'; return `<div class="linha" data-at="${i}" role="button" tabindex="0" style="cursor:pointer"><span>${t ? '<span class="tag">TERCEIRIZADO</span>' : ''}${esc(a.descricao)}<small>${esc(tNome[a.tipoServicoId] || '')} · ${t ? 'Terceirizado: ' : ''}${esc(exMap[a.executorId]?.nome || '?')}${t ? ` · repasse ${moeda(c.rep[i])} · ${STT[a.statusTerceiro]}` : (c.rep[i] ? ` · combinado ${moeda(c.rep[i])}` : '')}</small></span><b>${moeda(a.valor)}</b></div>`; };
+      const lin = (a, i) => { const t = exMap[a.executorId]?.tipo === 'terceiro'; return `<div class="linha" data-at="${i}" role="button" tabindex="0" style="cursor:pointer"><span>${t ? '<span class="tag">TERCEIRIZADO</span>' : ''}${esc(a.descricao)}<small>${esc(tNome[a.tipoServicoId] || '')} · ${t ? 'Terceirizado: ' : ''}${esc(exMap[a.executorId]?.nome || '?')}${t ? ` · repasse ${moeda(c.rep[i])} · ${STT[a.statusTerceiro]}` : (c.rep[i] ? ` · combinado ${moeda(c.rep[i])}` : '')}</small>${Cad.miniFotos(a.fotos)}</span><b>${moeda(a.valor)}</b></div>`; };
       const idx = st.ats.map((a, i) => [a, i]), pr = idx.filter(([a]) => exMap[a.executorId]?.tipo !== 'terceiro'), te = idx.filter(([a]) => exMap[a.executorId]?.tipo === 'terceiro');
       const blocoAt = (pr.length ? '<h3 style="margin:6px 0">Execução própria e auxiliares</h3>' + pr.map(([a, i]) => lin(a, i)).join('') : '') +
         (te.length ? `<div class="bloco-terc"><h3 style="margin:6px 0">Executados por TERCEIRIZADOS</h3>${te.map(([a, i]) => lin(a, i)).join('')}<div class="linha"><span>Total de repasse aos terceirizados</span><b>${moeda(c.repTerc)}</b></div></div>` : '') || '<p class="dica">Nenhum serviço adicionado.</p>';
@@ -217,16 +221,17 @@ const Orc = (() => {
   <label class="campo"><span>Cliente</span>${sel('clienteId', [['', '— escolha o cliente —'], ...clientes.map(x => [x.id, x.nome])])}</label>
   <div class="acoes" style="margin-bottom:12px"><button class="btn mini sec" data-a="novoCli">+ Novo cliente</button>${o.clienteId ? `<a class="btn mini sec" href="#/cliente?id=${o.clienteId}">Ver tudo do cliente</a>` : ''}</div>
   ${inp('descricao', 'Descrição do trabalho')}${inp('data', 'Data', 'date')}${inp('validade', 'Válido até', 'date')}
+  <label class="campo"><span>Prioridade (ordem na tela inicial)</span>${sel('prioridade', Object.entries(PRIO))}</label>
   <label class="campo"><span>Situação</span>${sel('status', Object.entries(STATUS))}</label>
   ${progresso(o.status, true)}</div>
 ${visHtml}
 <div class="card"><h2>Serviços</h2>
   ${blocoAt}
-  <button class="btn sec" data-a="addAt">+ Adicionar serviço</button><a class="btn mini sec" style="margin-top:10px" href="#/terceirizados">Cadastro de terceirizados</a></div>
+  ${st.ats.length ? '<p class="dica">Toque num serviço para ver ou adicionar fotos do local.</p>' : ''}<button class="btn sec" data-a="addAt">+ Adicionar serviço</button><a class="btn mini sec" style="margin-top:10px" href="#/terceirizados">Cadastro de terceirizados</a></div>
 <div class="card"><h2>Materiais</h2>
   <label class="campo"><span>Materiais fornecidos por</span>${sel('fornecedor', Object.entries(FORN))}</label>
-  ${st.mats.map((m, i) => `<div class="linha" data-mat="${i}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(m.item)}<small>${m.qtd} ${esc(m.unidade)} × ${moeda(m.preco)}${m.precoCotado != null ? ' · cotado ' + moeda(m.precoCotado) : ''}</small></span><span style="text-align:right"><b>${moeda(m.qtd * m.preco)}</b><br><button class="btn mini sec" data-a="pq" data-i="${i}">Pesquisar preço</button></span></div>`).join('') || '<p class="dica">Nenhum material adicionado.</p>'}
-  <div class="acoes"><button class="btn sec" data-a="addMat">+ Item</button><button class="btn sec" data-a="addCat">+ Do catálogo</button></div></div>
+  ${st.mats.map((m, i) => `<div class="linha" data-mat="${i}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(m.item)}<small>${m.qtd} ${esc(m.unidade)} × ${moeda(m.preco)}${m.precoCotado != null ? ' · cotado ' + moeda(m.precoCotado) : ''}</small>${Cad.miniFotos(m.fotos)}</span><span style="text-align:right"><b>${moeda(m.qtd * m.preco)}</b><br><button class="btn mini sec" data-a="pq" data-i="${i}">Pesquisar preço</button></span></div>`).join('') || '<p class="dica">Nenhum material adicionado.</p>'}
+  ${st.mats.length ? '<p class="dica">Toque num material para adicionar fotos (aparecem no orçamento do cliente).</p>' : ''}<div class="acoes"><button class="btn sec" data-a="addMat">+ Item</button><button class="btn sec" data-a="addCat">+ Do catálogo</button></div></div>
 <div class="card"><h2>Desconto ou acréscimo</h2><div class="acoes">${sel('ajusteSinal', [[-1, 'Desconto'], [1, 'Acréscimo']])}${sel('ajusteModo', [['valor', 'em R$'], ['pct', 'em %']])}</div>${inp('ajusteValor', 'Valor', 'number')}</div>
 <div class="card" id="tot">${totHtml(c)}</div>
 <div class="card"><h2>Pagamentos do pedido <span class="etq ${pgc}">${pgt}</span></h2>
@@ -246,7 +251,8 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
     const abrirAt = async i => {
       const a = i == null ? null : st.ats[i];
       if (a) {
-        const v = await Cad.ficha(a.descricao, `<p>${esc(tNome[a.tipoServicoId] || '')} · ${esc(exMap[a.executorId]?.nome || '')}</p><p><b>${moeda(a.valor)}</b></p>`, [['editar', 'Editar', ''], ['excluir', 'Excluir', 'perigo']]);
+        const v = await Cad.fichaComFotos(a.descricao, `<p>${esc(tNome[a.tipoServicoId] || '')} · ${esc(exMap[a.executorId]?.nome || '')}</p><p><b>${moeda(a.valor)}</b></p>`, a, [['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']], () => gravar(), 'Fotos do local onde será executado');
+        if (v === 'fotos') return pinta();
         if (v === 'excluir') { if (await confirmar('Excluir este serviço?', 'Excluir', true)) { st.ats.splice(i, 1); await mudou(); } return; }
         if (v !== 'editar') return;
       }
@@ -258,7 +264,8 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
     const abrirMat = async (i, base) => {
       const m = i == null ? null : st.mats[i];
       if (m) {
-        const v = await Cad.ficha(m.item, `<p>${m.qtd} ${esc(m.unidade)} × ${moeda(m.preco)} = <b>${moeda(m.qtd * m.preco)}</b></p>`, [['editar', 'Editar', ''], ['excluir', 'Excluir', 'perigo']]);
+        const v = await Cad.fichaComFotos(m.item, `<p>${m.qtd} ${esc(m.unidade)} × ${moeda(m.preco)} = <b>${moeda(m.qtd * m.preco)}</b></p><p class="dica">As fotos do material aparecem no orçamento enviado ao cliente.</p>`, m, [['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']], () => gravar(), 'Fotos do material');
+        if (v === 'fotos') return pinta();
         if (v === 'excluir') { if (await confirmar('Excluir este material?', 'Excluir', true)) { st.mats.splice(i, 1); await mudou(); } return; }
         if (v !== 'editar') return;
       }
@@ -309,7 +316,7 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
       else if (a === 'addCat') {
         const cat = (await DB.todos('materiais')).sort(porNome); if (!cat.length) return toast('O catálogo está vazio. Cadastre em Mais → Materiais.');
         const r = await formulario('Material do catálogo', [{ nome: 'id', rotulo: 'Material', tipo: 'select', opcoes: cat.map(x => [x.id, `${x.nome} (${x.unidade})`]) }, { nome: 'qtd', rotulo: 'Quantidade', tipo: 'number', padrao: 1, obrig: true }]);
-        if (r) { const x = cat.find(c => c.id == r.id); st.mats.push({ materialId: x.id, item: x.nome, unidade: x.unidade, qtd: r.qtd, preco: x.ultimoPreco || 0, precoCotado: x.ultimoPreco ?? null }); await mudou(); }
+        if (r) { const x = cat.find(c => c.id == r.id); st.mats.push({ materialId: x.id, item: x.nome, unidade: x.unidade, qtd: r.qtd, preco: x.ultimoPreco || 0, precoCotado: x.ultimoPreco ?? null, ...(x.fotos?.length ? { fotos: [...x.fotos] } : {}) }); await mudou(); }
       }
       else if (a === 'novoCli') {
         const r = await formulario('Novo cliente', [{ nome: 'nome', rotulo: 'Nome', obrig: true }, { nome: 'telefone', rotulo: 'Telefone / WhatsApp', tipo: 'tel' }, { nome: 'endereco', rotulo: 'Endereço', tipo: 'textarea' }]);
@@ -367,6 +374,7 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
   ${o.descricao ? `<p>${esc(o.descricao)}</p>` : ''}
   <h3>Serviços</h3>${tab(['Descrição', 'Valor'], ats.map(a => [esc(a.descricao), moeda(a.valor)]))}
   ${mostra ? `<h3>Materiais</h3>${tab(['Item', 'Qtd', 'Unit.', 'Total'], mats.map(m => [esc(m.item), `${m.qtd} ${esc(m.unidade)}`, moeda(m.preco), moeda(m.qtd * m.preco)]))}` : ''}
+  ${mats.some(m => m.fotos?.length) ? `<h3>Fotos dos materiais</h3>${mats.filter(m => m.fotos?.length).map(m => `<div class="doc-foto"><b>${esc(m.item)}</b>${App.galeria(m.fotos)}</div>`).join('')}` : ''}
   ${forn === 'cliente' && mats.length ? `<h3>Materiais fornecidos pelo cliente</h3><p>${mats.map(m => `${esc(m.item)} (${m.qtd} ${esc(m.unidade)})`).join('; ')}</p>` : ''}
   ${c.aj ? `<p class="d">${c.aj < 0 ? 'Desconto' : 'Acréscimo'}: ${moeda(c.aj)}</p>` : ''}
   <p class="d" style="font-size:1.25rem"><b>Total: ${moeda(c.total)}</b></p>
@@ -407,10 +415,21 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
   App.blocosInicio?.push(async () => {
     await expirar();
     const [os, cs] = await Promise.all([DB.todos('orcamentos'), DB.todos('clientes')]), nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
-    const l = os.filter(o => ['rascunho', 'enviado', 'aprovado', 'execucao'].includes(o.status)).sort((a, b) => FLUXO.indexOf(a.status) - FLUXO.indexOf(b.status) || b.numero.localeCompare(a.numero));
-    return `<div class="card"><h2>Pedidos em aberto</h2>${l.slice(0, 8).map(o => `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}</small><span class="etq st">${ETAPA[o.status]}</span>${miniProg(o.status)}</span><span>›</span></a>`).join('') || '<p class="dica">Nenhum pedido em aberto.</p>'}
+    const l = os.filter(o => ['rascunho', 'enviado', 'aprovado', 'execucao'].includes(o.status))
+      .sort((a, b) => PRIO_ORD.indexOf(prioDe(a)) - PRIO_ORD.indexOf(prioDe(b)) || FLUXO.indexOf(b.status) - FLUXO.indexOf(a.status) || a.numero.localeCompare(b.numero));
+    return `<div class="card"><h2>Pedidos em aberto</h2><p class="dica" style="margin-top:-6px">Ordenados pela prioridade. Toque na estrela para mudar.</p>${l.slice(0, 8).map(o => `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}</small><span class="etq st">${ETAPA[o.status]}</span> ${etqPrio(o, true)}${miniProg(o.status)}</span><span>›</span></a>`).join('') || '<p class="dica">Nenhum pedido em aberto.</p>'}
 ${l.length > 8 ? `<a class="btn mini sec" href="#/orcamentos">Ver todos (${l.length})</a>` : ''}<div class="legenda">${FLUXO.map(k => `<span class="etq st s-${k}">${ETAPA[k]}</span>`).join('')}</div></div>`;
   });
+
+  // toque na estrela de prioridade (tela inicial): escolhe a prioridade sem abrir o pedido
+  if (typeof document !== 'undefined') document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-prio]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const o = await DB.obter('orcamentos', +b.dataset.prio); if (!o) return;
+    const v = await Cad.ficha(`Prioridade do pedido ${o.numero}`, '<p class="dica">Os pedidos em aberto da tela inicial são mostrados nesta ordem: Urgente, Alta, Normal e Baixa.</p>',
+      PRIO_ORD.map(k => [k, (prioDe(o) === k ? '✓ ' : '') + PRIO[k], prioDe(o) === k ? '' : 'sec']));
+    if (PRIO[v] && v !== prioDe(o)) { o.prioridade = v; await DB.salvar('orcamentos', o); toast('Prioridade: ' + PRIO[v] + '.'); App.ir(); }
+  }, true);
 
   App.provedoresLembrete.push(async () => {
     await expirar(); const out = [], lim = addDias(hoje(), 3);
@@ -422,5 +441,5 @@ ${l.length > 8 ? `<a class="btn mini sec" href="#/orcamentos">Ver todos (${l.len
   App.rota('orcamento', { titulo: 'Pedido', nav: 'orcamentos', render: editor });
   App.rota('orcamento-doc', { titulo: 'Orçamento para o cliente', nav: 'orcamentos', render: doc });
   App.rota('modelos', { titulo: 'Pedidos recorrentes', render: modelos });
-  return { progresso, miniProg, FLUXO, pagTexto, parcelas, FORMAS_PAG, formAtividade, calcular, carregar, STATUS, STT, FORN, criar, addDias, addPeriodo };
+  return { PRIO, prioDe, progresso, miniProg, FLUXO, pagTexto, parcelas, FORMAS_PAG, formAtividade, calcular, carregar, STATUS, STT, FORN, criar, addDias, addPeriodo };
 })();

@@ -6,6 +6,9 @@ const Cad = (() => {
   const digitos = s => String(s || '').replace(/\D/g, '');
   const zap = t => { let d = digitos(t); if (d.length <= 11) d = '55' + d; return 'https://wa.me/' + d; };
   const mapa = e => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(e);
+  // localização do cliente: link do Google Maps colado (só http/https) ou coordenadas/texto; senão, o endereço
+  const linkMaps = t => { t = String(t || '').trim(); return !t ? '' : /^https?:\/\//i.test(t) ? t : mapa(t); };
+  const mapaCliente = c => c && c.maps ? linkMaps(c.maps) : c && c.endereco ? mapa(c.endereco) : '';
   const L = (r, v) => v ? `<div class="linha"><span><small>${r}</small>${esc(v)}</span></div>` : '';
   const porNome = (a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR');
   const emUso = async checks => { for (const [s, campo, id] of checks) if ((await DB.todos(s)).some(x => x[campo] == id)) return true; return false; };
@@ -17,6 +20,20 @@ const Cad = (() => {
       d.onclose = () => res(d.returnValue);
     });
   }
+
+  // Ficha com fotos: mostra as fotos de obj.fotos com "+ Adicionar fotos" e remover; salva com salvar(obj).
+  // Devolve o botão tocado, ou 'fotos' se fechou depois de mudar as fotos (para quem chamou atualizar a tela).
+  async function fichaComFotos(titulo, corpo, obj, botoes, salvar, rotulo = 'Fotos do local') {
+    let mudou = false;
+    for (;;) {
+      const n = (obj.fotos || []).length;
+      const v = await ficha(titulo, corpo + `<h3 style="margin:12px 0 0">${esc(rotulo)}${n ? ` (${n})` : ''}</h3>${App.galeria(obj.fotos, true) || '<p class="dica">Nenhuma foto ainda.</p>'}<button value="addFoto" class="btn sec">📷 Adicionar fotos</button>`, botoes);
+      if (v === 'addFoto') { const l = await App.escolherFotos(); if (l.length) { obj.fotos = [...(obj.fotos || []), ...l]; await salvar(obj); mudou = true; toast(l.length + ' foto(s) adicionada(s).'); } continue; }
+      if (v.startsWith('fdel:')) { if (await confirmar('Remover esta foto?', 'Remover', true)) { obj.fotos.splice(+v.slice(5), 1); await salvar(obj); mudou = true; } continue; }
+      return v || (mudou ? 'fotos' : '');
+    }
+  }
+  const miniFotos = f => (f || []).length ? `<span class="mini-fotos">${f.slice(0, 4).map(x => `<img src="${x}" alt="">`).join('')}${f.length > 4 ? `<small>+${f.length - 4}</small>` : ''}</span>` : '';
 
   // Lista com busca + ficha + novo/editar/excluir, para qualquer cadastro simples.
   function crud(d) {
@@ -92,16 +109,18 @@ const Cad = (() => {
       sites.map(s => `<a class="btn" target="_blank" rel="noopener" href="${esc(s.url.replace(/\{termo\}/g, encodeURIComponent(termo)))}">${esc(s.nome)}</a>`).join(''));
   }
 
+  const CAMPO_MAPS = { nome: 'maps', rotulo: 'Localização no Google Maps (cole o link do Maps ou as coordenadas)' };
+
   // ---- definições de cada cadastro
   const clientes = crud({
     store: 'clientes', novo: 'Novo cliente', vazio: 'Nenhum cliente ainda. Toque em “Novo cliente” para começar.',
     busca: c => [c.nome, c.telefone, c.endereco].join(' '),
     linha: c => [c.nome, [c.telefone, (c.endereco || '').split('\n')[0]].filter(Boolean).join(' · ')],
     campos: [{ nome: 'nome', rotulo: 'Nome', obrig: true }, { nome: 'telefone', rotulo: 'Telefone / WhatsApp', tipo: 'tel' },
-      { nome: 'endereco', rotulo: 'Endereço', tipo: 'textarea' }, { nome: 'documento', rotulo: 'CPF/CNPJ (opcional)' }, { nome: 'obs', rotulo: 'Observações', tipo: 'textarea' }],
-    corpo: c => L('Telefone', c.telefone) + L('Endereço', c.endereco) + L('CPF/CNPJ', c.documento) + L('Observações', c.obs) +
+      { nome: 'endereco', rotulo: 'Endereço', tipo: 'textarea' }, CAMPO_MAPS, { nome: 'documento', rotulo: 'CPF/CNPJ (opcional)' }, { nome: 'obs', rotulo: 'Observações', tipo: 'textarea' }],
+    corpo: c => L('Telefone', c.telefone) + L('Endereço', c.endereco) + (c.maps ? L('Localização', '📍 salva no Google Maps') : '') + L('CPF/CNPJ', c.documento) + L('Observações', c.obs) +
       (c.telefone ? `<a class="btn" target="_blank" rel="noopener" href="${zap(c.telefone)}">Chamar no WhatsApp</a><a class="btn sec" href="tel:${digitos(c.telefone)}">Ligar</a>` : '') +
-      (c.endereco ? `<a class="btn sec" target="_blank" rel="noopener" href="${esc(mapa(c.endereco))}">Abrir endereço no mapa</a>` : ''),
+      (mapaCliente(c) ? `<a class="btn sec" target="_blank" rel="noopener" href="${esc(mapaCliente(c))}">${c.maps ? '📍 Abrir localização no Google Maps' : 'Abrir endereço no mapa'}</a>` : ''),
     extras: () => [['historico', 'Ver tudo do cliente', '']],
     acao: async (v, c) => { if (v === 'historico') { location.hash = '#/cliente?id=' + c.id; return 'sair'; } },
     bloqueio: async c => await emUso([['orcamentos', 'clienteId', c.id], ['servicos', 'clienteId', c.id], ['visitas', 'clienteId', c.id], ['modelosOrcamento', 'clienteId', c.id]])
@@ -146,15 +165,17 @@ const Cad = (() => {
     campos: m => [{ nome: 'nome', rotulo: 'Material', obrig: true },
       { nome: 'unidade', rotulo: 'Unidade', tipo: 'select', opcoes: [...new Set([...unidades(), m?.unidade].filter(Boolean))].map(u => [u, u]) },
       { nome: 'ultimoPreco', rotulo: 'Último preço (R$, opcional)', tipo: 'number' }],
-    extras: () => [['pesquisar', 'Pesquisar preço', ''], ['cotacao', 'Registrar cotação', 'sec']],
+    extras: () => [['pesquisar', 'Pesquisar preço', ''], ['cotacao', 'Registrar cotação', 'sec'], ['addFoto', '📷 Adicionar foto do material', 'sec']],
     corpo: async m => {
       const cs = (await DB.porIndice('cotacoes', 'materialId', m.id)).sort((a, b) => (b.data || '').localeCompare(a.data || '') || b.id - a.id);
-      return L('Unidade', m.unidade) + L('Último preço', m.ultimoPreco != null ? `${moeda(m.ultimoPreco)} por ${m.unidade}` : '') +
+      return (m.fotos?.length ? App.galeria(m.fotos, true) + '<p class="dica">Ao usar este material num pedido, as fotos vão junto e aparecem no orçamento do cliente.</p>' : '') + L('Unidade', m.unidade) + L('Último preço', m.ultimoPreco != null ? `${moeda(m.ultimoPreco)} por ${m.unidade}` : '') +
         `<h2 style="margin-top:14px">Histórico de cotações</h2>` + (cs.length ? cs.map(c => `<div class="linha"><span>${moeda(c.preco)}<small>${data(c.data)} · ${esc(c.site)}${c.obs ? ' · ' + esc(c.obs) : ''}</small></span><button value="delc:${c.id}" class="btn mini sec">Excluir</button></div>`).join('') : '<p class="dica">Nenhuma cotação registrada.</p>');
     },
     acao: async (v, m) => {
       if (v === 'pesquisar') await pesquisarPreco(m.nome);
       else if (v === 'cotacao') await novaCotacao(m.id);
+      else if (v === 'addFoto') { const l = await App.escolherFotos(); if (l.length) { m.fotos = [...(m.fotos || []), ...l]; await DB.salvar('materiais', m); } }
+      else if (v.startsWith('fdel:')) { if (await confirmar('Remover esta foto?', 'Remover', true)) { m.fotos.splice(+v.slice(5), 1); await DB.salvar('materiais', m); } }
       else if (v.startsWith('delc:') && await confirmar('Excluir esta cotação?', 'Excluir', true)) { await DB.excluir('cotacoes', +v.slice(5)); await recalcular(m.id); }
     },
     aoExcluir: async m => { for (const c of await DB.porIndice('cotacoes', 'materialId', m.id)) await DB.excluir('cotacoes', c.id); },
@@ -199,7 +220,8 @@ const Cad = (() => {
           return `<a class="linha" href="${s ? '#/fin-servico?id=' + s.id : '#/orcamento?id=' + r.orcamentoId}"><span>${moeda(r.valor)}<small>${r.status === 'recebido' ? 'Recebido em ' + data(r.dataRecebida) : 'Vence em ' + data(r.vencimento)} · ${esc(Fin.rotForma(r))} · ${o ? 'Pedido ' + o.numero : 'Avulso ' + esc(Srv.rotulo(s))}</small></span><b>${r.status === 'recebido' ? 'Recebido' : 'Previsto'}</b></a>`; }).join('') || '<p class="dica">Nenhum pagamento.</p>'
       }[aba];
       el.innerHTML = `<div class="card"><h2>${esc(c.nome)}</h2>${c.telefone ? `<p style="margin:0">${esc(c.telefone)}</p>` : ''}${c.endereco ? `<p class="dica">${esc(c.endereco).replace(/\n/g, '<br>')}</p>` : ''}
-  <div class="acoes">${c.telefone ? `<a class="btn mini" target="_blank" rel="noopener" href="${zap(c.telefone)}">WhatsApp</a>` : ''}${c.endereco ? `<a class="btn mini sec" target="_blank" rel="noopener" href="${esc(mapa(c.endereco))}">Mapa</a>` : ''}<button class="btn mini sec" data-a="editar">Editar</button></div></div>
+  <div class="acoes">${c.telefone ? `<a class="btn mini" target="_blank" rel="noopener" href="${zap(c.telefone)}">WhatsApp</a>` : ''}${mapaCliente(c) ? `<a class="btn mini sec" target="_blank" rel="noopener" href="${esc(mapaCliente(c))}">📍 ${c.maps ? 'Google Maps' : 'Mapa'}</a>` : ''}<button class="btn mini sec" data-a="editar">Editar</button></div>
+  ${c.maps ? '' : '<p class="dica">Sem localização do Google Maps. Toque em Editar e cole o link, ou, estando no local, use o botão abaixo.</p>'}<button class="btn mini sec" style="margin-top:8px" data-a="gps">📍 Salvar minha localização atual como local do cliente</button></div>
 <div class="card">${L2('Valor contratado', moeda(contratado))}${L2('Já recebido', moeda(recebido))}${previsto ? L2('Previsto (a receber)', moeda(previsto)) : ''}${L2('Saldo em aberto', moeda(Math.max(0, contratado - recebido)), 1)}</div>
 <a class="btn" href="#/orcamento?cliente=${id}">+ Novo pedido para este cliente</a>
 <div class="chips wrap" style="margin-top:12px">${ABAS.map(([k, t, n]) => `<button class="chip ${aba === k ? 'on' : ''}" data-aba="${k}">${t} <b>${n}</b></button>`).join('')}</div>
@@ -211,8 +233,17 @@ const Cad = (() => {
       if (ab) { aba = ab.dataset.aba; try { history.replaceState(null, '', `#/cliente?id=${id}&aba=${aba}`); } catch (_) {} return pinta(); }
       if (vid) { if (await Agenda.abrir(+vid.dataset.vid)) App.ir(); return; }
       if (a === 'visita') { if (await Agenda.nova({ clienteId: id })) App.ir(); }
+      else if (a === 'gps') {
+        if (!navigator.geolocation) return toast('Este aparelho não informa a localização.');
+        toast('Buscando sua localização…');
+        navigator.geolocation.getCurrentPosition(async p => {
+          const ll = p.coords.latitude.toFixed(6) + ',' + p.coords.longitude.toFixed(6);
+          if (!await confirmar(`Salvar ${ll} (precisão de ${Math.round(p.coords.accuracy)} m) como localização de ${c.nome}?`, 'Salvar')) return;
+          c.maps = 'https://www.google.com/maps/search/?api=1&query=' + ll; await DB.salvar('clientes', c); toast('Localização salva.'); App.ir();
+        }, err => toast('Não foi possível obter a localização: ' + (err.code === 1 ? 'permissão negada.' : 'tente de novo.')), { enableHighAccuracy: true, timeout: 15000 });
+      }
       else if (a === 'editar') {
-        const r = await formulario('Editar: ' + c.nome, [{ nome: 'nome', rotulo: 'Nome', obrig: true }, { nome: 'telefone', rotulo: 'Telefone / WhatsApp', tipo: 'tel' }, { nome: 'endereco', rotulo: 'Endereço', tipo: 'textarea' }, { nome: 'documento', rotulo: 'CPF/CNPJ (opcional)' }, { nome: 'obs', rotulo: 'Observações', tipo: 'textarea' }], c);
+        const r = await formulario('Editar: ' + c.nome, [{ nome: 'nome', rotulo: 'Nome', obrig: true }, { nome: 'telefone', rotulo: 'Telefone / WhatsApp', tipo: 'tel' }, { nome: 'endereco', rotulo: 'Endereço', tipo: 'textarea' }, CAMPO_MAPS, { nome: 'documento', rotulo: 'CPF/CNPJ (opcional)' }, { nome: 'obs', rotulo: 'Observações', tipo: 'textarea' }], c);
         if (r) { await DB.salvar('clientes', { ...c, ...r }); toast('Salvo.'); App.ir(); }
       }
     };
@@ -224,5 +255,5 @@ const Cad = (() => {
   App.rota('auxiliares', { titulo: 'Auxiliares', render: auxiliares });
   App.rota('materiais', { titulo: 'Materiais e cotações', render: materiais });
   App.rota('tipos', { titulo: 'Tipos de serviço', render: tipos });
-  return { crud, ficha, novoTerceirizado, pesquisarPreco, novaCotacao, recalcular, unidades, zap, mapa };
+  return { mapaCliente, crud, ficha, fichaComFotos, miniFotos, novoTerceirizado, pesquisarPreco, novaCotacao, recalcular, unidades, zap, mapa };
 })();
