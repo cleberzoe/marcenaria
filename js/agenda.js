@@ -35,7 +35,7 @@ const Agenda = (() => {
     const v = await DB.obter('visitas', id); if (!v) return false;
     const c = (await DB.obter('clientes', v.clienteId)) || {}, end = v.endereco || c.endereco || '', k = cat(v, hoje());
     const f = await Cad.ficha(`${data(v.data)} ${v.hora || ''}`, `<p><span class="etq e-${k}">${ROT[k]}</span></p><p><b>${esc(c.nome || '')}</b>${c.telefone ? ' · ' + esc(c.telefone) : ''}</p>${end ? `<p>${esc(end).replace(/\n/g, '<br>')}</p>` : ''}${v.obs ? `<p>${esc(v.obs)}</p>` : ''}` +
-      (end ? `<a class="btn" target="_blank" rel="noopener" href="${esc(Cad.mapa(end))}">Abrir no mapa</a>` : '') + (c.telefone ? `<a class="btn sec" target="_blank" rel="noopener" href="${Cad.zap(c.telefone)}">Chamar no WhatsApp</a>` : ''),
+      ((v.endereco ? Cad.mapa(v.endereco) : Cad.mapaCliente(c)) ? `<a class="btn" target="_blank" rel="noopener" href="${esc(v.endereco ? Cad.mapa(v.endereco) : Cad.mapaCliente(c))}">📍 Abrir no Google Maps</a>` : '') + (c.telefone ? `<a class="btn sec" target="_blank" rel="noopener" href="${Cad.zap(c.telefone)}">Chamar no WhatsApp</a>` : ''),
       [...(v.status === 'agendada' ? [['realizada', 'Marcar como realizada', 'sec'], ['cancelada', 'Cancelar visita', 'sec']] : [['agendada', 'Reagendar (voltar para agendada)', 'sec']]), ['editar', 'Editar', 'sec'], ['excluir', 'Excluir', 'perigo']]);
     if (ST[f]) { v.status = f; await DB.salvar('visitas', v); return true; }
     if (f === 'editar') return nova({}, v);

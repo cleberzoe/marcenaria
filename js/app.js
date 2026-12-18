@@ -79,6 +79,30 @@ const App = (() => {
     });
   }
 
+  // ---- fotos: escolhe da galeria ou câmera, reduz (lado maior 1280 px, JPEG) e devolve data URLs para guardar no aparelho
+  function reduzir(arq, max = 1280) {
+    return new Promise((ok, erro) => {
+      const url = URL.createObjectURL(arq), img = new Image();
+      img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.72)); };
+      img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('Não foi possível ler a imagem.')); };
+      img.src = url;
+    });
+  }
+  function escolherFotos(varias = true) {
+    return new Promise(res => {
+      const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = varias; i.style.display = 'none';
+      i.onchange = async () => { const l = []; for (const f of i.files) { try { l.push(await reduzir(f)); } catch (e) { toast(e.message); } } i.remove(); res(l); };
+      i.addEventListener('cancel', () => { i.remove(); res([]); });
+      document.body.appendChild(i); i.click();
+    });
+  }
+  // miniaturas; com "rem" cada foto ganha um botão de remover (data-fdel=índice). Tocar na foto abre em tela cheia (data-fver).
+  const galeria = (fotos, rem) => (fotos || []).length ? `<div class="fotos">${fotos.map((f, i) => `<span class="foto"><img src="${f}" alt="Foto ${i + 1}" data-fver="${i}" loading="lazy">${rem ? `<button value="fdel:${i}" aria-label="Remover foto ${i + 1}">×</button>` : ''}</span>`).join('')}</div>` : '';
+  function verFoto(src) { return dialogo(`<form method="dialog"><img src="${src}" alt="" style="width:100%;border-radius:8px"><button class="btn sec" value="">Fechar</button></form>`); }
+  document.addEventListener('click', e => { const im = e.target.closest('img[data-fver]'); if (im && !im.closest('#dlg')) verFoto(im.src); });
+
   // ---- período (financeiro e relatórios): por mês (padrão = mês atual), por ano ou entre duas datas
   const ultimo = (a, m) => new Date(a, m, 0).getDate();
   const novoPeriodo = () => { const h = hoje(); return { modo: 'mes', mes: h.slice(0, 7), ano: h.slice(0, 4), ini: h.slice(0, 8) + '01', fim: h }; };
@@ -179,5 +203,5 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
     }
   }
   return { $, esc, moeda, data, dataHora, hoje, diasDesde, get cfg() { return cfg; }, setCfg, carregarCfg, aplicarTema,
-    novoPeriodo, intervalo, seletorPeriodo, ligarPeriodo, toast, dialogo, confirmar, formulario, rota, ir, provedoresLembrete, blocosInicio, pedirPersistencia, iniciar };
+    escolherFotos, galeria, verFoto, novoPeriodo, intervalo, seletorPeriodo, ligarPeriodo, toast, dialogo, confirmar, formulario, rota, ir, provedoresLembrete, blocosInicio, pedirPersistencia, iniciar };
 })();

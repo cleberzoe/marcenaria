@@ -151,3 +151,15 @@ table.cmp .esc{background:color-mix(in srgb,var(--s-aprovado) 10%,transparent)}
 table.cmp tr.tot td{font-weight:800;border-top:2px solid var(--bd)}
 .linha.cot.escolhida{border-left:5px solid var(--s-aprovado);padding-left:8px}
 .s-cancelado{--sc:var(--perigo)}
+/* Fotos */
+.fotos{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.foto{position:relative;display:inline-block}
+.foto img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);cursor:zoom-in;display:block}
+.foto button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:var(--perigo);color:#fff;font-size:1rem;line-height:1;cursor:pointer}
+.mini-fotos{display:flex;gap:3px;margin-top:4px}.mini-fotos img{width:34px;height:34px;object-fit:cover;border-radius:5px;border:1px solid var(--bd)}
+.doc .fotos img{width:110px;height:110px;cursor:default}
+/* Prioridade */
+.prio{display:inline-block;font-weight:700;font-size:.72rem;line-height:1.2;font-family:inherit;padding:2px 9px;border-radius:99px;border:1.5px solid currentColor;background:transparent;vertical-align:middle;margin-top:4px;white-space:nowrap}
+button.prio{min-height:30px;cursor:pointer}
+.p-urgente{color:var(--perigo)}.p-alta{color:var(--ac)}.p-normal{color:var(--mudo)}.p-baixa{color:var(--mudo);opacity:.75}
+.p-urgente:is(button){background:color-mix(in srgb,var(--perigo) 10%,transparent)}
