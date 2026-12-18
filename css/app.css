@@ -150,3 +150,4 @@ table.cmp td.min{color:var(--ok);font-weight:800}
 table.cmp .esc{background:color-mix(in srgb,var(--s-aprovado) 10%,transparent)}
 table.cmp tr.tot td{font-weight:800;border-top:2px solid var(--bd)}
 .linha.cot.escolhida{border-left:5px solid var(--s-aprovado);padding-left:8px}
+.s-cancelado{--sc:var(--perigo)}

@@ -1,7 +1,7 @@
 // Etapa 4: orçamentos, modelos recorrentes e orçamento simplificado para o cliente.
 const Orc = (() => {
   const { esc, moeda, data, toast, confirmar, formulario, hoje } = App;
-  const STATUS = { rascunho: 'Orçamento', enviado: 'Enviado ao cliente', aprovado: 'Aprovado pelo cliente', execucao: 'Em execução', concluido: 'Concluído', recusado: 'Recusado', expirado: 'Expirado' };
+  const STATUS = { rascunho: 'Orçamento', enviado: 'Enviado ao cliente', aprovado: 'Aprovado pelo cliente', execucao: 'Em execução', concluido: 'Concluído', recusado: 'Recusado', expirado: 'Expirado', cancelado: 'Cancelado' };
   // Progressão visual da situação (cores do infográfico): 5 etapas; recusado/expirado ficam fora do fluxo.
   const FLUXO = ['rascunho', 'enviado', 'aprovado', 'execucao', 'concluido'];
   const ETAPA = { rascunho: 'Orçamento', enviado: 'Enviado', aprovado: 'Aprovado', execucao: 'Em execução', concluido: 'Concluído' };
@@ -148,9 +148,9 @@ const Orc = (() => {
     await expirar();
     const [os, cs, ats, mats, rcs] = await Promise.all(['orcamentos', 'clientes', 'orcamentoAtividades', 'orcamentoMateriais', 'recebimentos'].map(s => DB.todos(s)));
     const nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
-    const l = os.filter(o => !filtro || o.status === filtro).sort((a, b) => b.numero.localeCompare(a.numero));
+    const l = os.filter(o => filtro ? o.status === filtro : o.status !== 'cancelado').sort((a, b) => b.numero.localeCompare(a.numero));
     el.innerHTML = `<a class="btn" href="#/orcamento">Novo pedido</a>
-      <select id="fil" style="margin-top:12px"><option value="">Todas as situações</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <select id="fil" style="margin-top:12px"><option value="">Todas as situações (menos canceladas)</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <div class="card" style="margin-top:12px">${l.map(o => { const c = calcular(o, ats.filter(a => a.orcamentoId === o.id), mats.filter(m => m.orcamentoId === o.id));
         const pg = etqPag(pagoDe(rcs.filter(r => r.status === 'recebido' && (r.orcamentoId === o.id || (o.servicoId && r.servicoId === o.servicoId)))), c.total);
         return `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}${o.validade && (o.status === 'enviado' || o.status === 'rascunho') ? ' · até ' + data(o.validade) : ''}</small><span class="etq st">${STATUS[o.status]}</span>${miniProg(o.status)}</span><span style="text-align:right"><b>${moeda(c.total)}</b><br><span class="etq ${pg[0]}">${pg[1]}</span></span></a>`; }).join('')
@@ -239,7 +239,7 @@ ${visHtml}
   ${ta('condicoes', 'Outras condições (ex.: 50% de entrada)')}</div>
 <div class="card"><h2>Condições</h2>${inp('garantiaDias', 'Garantia (dias após a conclusão)', 'number')}${ta('obs', 'Observações')}</div>
 <button class="btn" data-a="salvar">Salvar pedido</button>
-${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Enviar orçamento para o cliente</a><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button><button class="btn perigo" data-a="del">Excluir pedido</button>` : ''}`;
+${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Enviar orçamento para o cliente</a><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button>${o.status === 'cancelado' ? '<button class="btn" data-a="restaurar">Restaurar pedido</button><button class="btn perigo" data-a="delDef">Excluir definitivamente</button>' : '<button class="btn perigo" data-a="del">Excluir pedido</button>'}` : ''}`;
       scrollTo(0, y);
     }
 
@@ -325,10 +325,21 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
         toast('Modelo criado. Veja em Mais → Pedidos recorrentes.');
       }
       else if (a === 'dup') { if (await confirmar('Criar uma cópia deste pedido (situação Orçamento)?', 'Duplicar')) location.hash = '#/orcamento?id=' + await criar(st.o, st.ats, st.mats); }
-      else if (a === 'del') {
-        if (st.o.servicoId) return toast('Este pedido já virou serviço e não pode ser excluído.');
+      else if (a === 'del') { // não apaga: marca como Cancelado (só aparece no filtro "Cancelado")
+        const sv = st.o.servicoId ? await DB.obter('servicos', st.o.servicoId) : null;
+        if (sv && sv.status !== 'cancelado') return toast('Este pedido tem um serviço ativo. Cancele o serviço antes de excluir o pedido.');
+        if (!await confirmar(`Excluir o pedido ${st.o.numero}? Ele será marcado como “Cancelado” e só aparecerá ao filtrar por essa situação.`, 'Excluir', true)) return;
+        st.o.statusAntesCancelar = st.o.status; st.o.status = 'cancelado'; st.o.dataCancelamento = hoje(); await gravar();
+        toast('Pedido marcado como Cancelado.'); location.hash = '#/orcamentos';
+      }
+      else if (a === 'restaurar') {
+        st.o.status = st.o.statusAntesCancelar && st.o.statusAntesCancelar !== 'cancelado' ? st.o.statusAntesCancelar : 'rascunho'; delete st.o.statusAntesCancelar; st.o.dataCancelamento = null;
+        await gravar(); toast('Pedido restaurado como “' + STATUS[st.o.status] + '”.'); pinta();
+      }
+      else if (a === 'delDef') {
+        if (st.o.servicoId) return toast('Este pedido já virou serviço e não pode ser excluído definitivamente.');
         const rr = await recsDoPedido(st.o);
-        if (!await confirmar(rr.length ? `Excluir o pedido ${st.o.numero}? Os ${rr.length} pagamento(s) lançado(s) nele também serão apagados.` : `Excluir o pedido ${st.o.numero}?`, 'Excluir', true)) return;
+        if (!await confirmar(`Excluir DEFINITIVAMENTE o pedido ${st.o.numero}? Esta ação não pode ser desfeita.${rr.length ? ` Os ${rr.length} pagamento(s) lançado(s) nele também serão apagados.` : ''}`, 'Excluir definitivamente', true)) return;
         for (const r of rr) await DB.excluir('recebimentos', r.id);
         for (const s of ['orcamentoAtividades', 'orcamentoMateriais']) for (const x of await DB.porIndice(s, 'orcamentoId', st.o.id)) await DB.excluir(s, x.id);
         await DB.excluir('orcamentos', st.o.id); location.hash = '#/orcamentos';
