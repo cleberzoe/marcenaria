@@ -57,7 +57,7 @@ const Agenda = (() => {
       const cel = Array.from({ length: nd }, (_, i) => { const iso = `${calMes}-${String(i + 1).padStart(2, '0')}`, l = (pd[iso] || []).sort(asc);
         return `<button data-dia="${iso}" class="${iso === h ? 'hj' : ''} ${iso === calDia ? 'sel' : ''}" aria-label="${i + 1}${l.length ? ', ' + l.length + ' visita(s)' : ''}">${i + 1}<span class="dots">${l.slice(0, 4).map(v => `<i class="dot v-${cat(v, h)}"></i>`).join('')}${l.length > 4 ? '<small>+</small>' : ''}</span></button>`; });
       const doDia = (pd[calDia] || []).sort(asc);
-      corpo = `<div class="card"><div class="calhead"><button data-nav="-1" aria-label="Mês anterior">‹</button><b style="text-transform:capitalize">${new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</b><button data-nav="1" aria-label="Próximo mês">›</button></div>
+      corpo = `<div class="card"><div class="calhead"><button data-nav="-1" aria-label="Mês anterior">‹</button><b>${(s => s.charAt(0).toUpperCase() + s.slice(1))(new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }))}</b><button data-nav="1" aria-label="Próximo mês">›</button></div>
 <div class="cal">${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(d => `<span class="dow">${d}</span>`).join('')}${'<span></span>'.repeat(off)}${cel.join('')}</div>
 <button class="btn mini sec" style="margin-top:10px" data-hoje>Ir para hoje</button></div>
 <h2 class="dia" style="text-transform:capitalize">${diaSem(calDia)}, ${data(calDia)}</h2>${doDia.map(v => linha(v, cm, h)).join('') || '<p class="dica">Nenhuma visita neste dia.</p>'}
@@ -84,7 +84,7 @@ const Agenda = (() => {
   App.provedoresLembrete.push(async () => {
     const h = hoje(), am = Orc.addDias(h, 1), cm = Object.fromEntries((await DB.todos('clientes')).map(c => [c.id, c.nome]));
     return (await DB.todos('visitas')).filter(v => v.status === 'agendada' && (v.data <= am)).sort(asc)
-      .map(v => ({ texto: `${v.data < h ? 'Visita atrasada' : v.data === h ? 'Visita hoje' : 'Visita amanhã'} ${v.hora || ''} — ${cm[v.clienteId] || ''}${v.data < h ? ' (' + data(v.data) + ')' : ''}`, href: '#/agenda', acao: 'Abrir agenda' }));
+      .map(v => ({ texto: `${v.data < h ? 'Visita atrasada' : v.data === h ? 'Visita hoje' : 'Visita amanhã'} ${v.hora || ''} — ${cm[v.clienteId] || ''}${v.data < h ? ' (' + data(v.data) + ')' : ''}`, href: '#/agenda', acao: 'Abrir agenda', urgente: v.data < h }));
   });
   App.rota('agenda', { titulo: 'Agenda', render: tela });
   return { nova, abrir, linha, cat, asc, desc };

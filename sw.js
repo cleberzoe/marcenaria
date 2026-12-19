@@ -4,7 +4,7 @@ const CACHE = 'marcenaria-' + VERSAO_APP;
 const ARQUIVOS = [
   './', 'index.html', 'ajuda.html', 'manifest.json', 'css/app.css',
   'js/versao.js', 'js/db.js', 'js/app.js', 'js/config.js', 'js/cadastros.js', 'js/orcamentos.js', 'js/servicos.js', 'js/agenda.js', 'js/despesas.js', 'js/compras.js', 'js/financeiro.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'
+  'fonts/figtree.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
