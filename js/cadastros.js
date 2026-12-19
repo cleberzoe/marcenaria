@@ -74,7 +74,6 @@ const Cad = (() => {
         App.ir();
       };
       el.oninput = pinta;
-      el.onkeydown = e => { if (e.key === 'Enter' && e.target.dataset?.id) e.target.click(); };
       el.onclick = async e => {
         if (e.target.closest('[data-n]')) { await editar(null); App.ir(); }
         else if (e.target.closest('[data-r]')) { await d.rodape[1](); App.ir(); }
@@ -201,8 +200,8 @@ const Cad = (() => {
     const oIds = new Set(meusO.map(o => o.id)), sIds = new Set(meusS.map(s => s.id)), om = Object.fromEntries(meusO.map(o => [o.id, o])), sm = Object.fromEntries(meusS.map(s => [s.id, s]));
     const recs = rs.filter(r => oIds.has(r.orcamentoId) || sIds.has(r.servicoId)).sort((a, b) => (b.dataRecebida || b.vencimento || '').localeCompare(a.dataRecebida || a.vencimento || ''));
     const totO = o => Orc.calcular(o, oats.filter(a => a.orcamentoId === o.id), omats.filter(m => m.orcamentoId === o.id), ex).total;
-    // valor contratado: pedidos aprovados/concluídos (pelo serviço gerado) + serviços avulsos
-    const contratado = soma(meusS.filter(s => s.status !== 'cancelado').map(s => +s.valorTotal || 0)) + soma(meusO.filter(o => !o.servicoId && (o.status === 'aprovado' || o.status === 'concluido')).map(totO));
+    // valor contratado: pedidos aprovados/em execução/concluídos (pelo serviço gerado) + serviços avulsos
+    const contratado = soma(meusS.filter(s => s.status !== 'cancelado').map(s => +s.valorTotal || 0)) + soma(meusO.filter(o => !o.servicoId && ['aprovado', 'execucao', 'concluido'].includes(o.status)).map(totO));
     const recebido = soma(recs.filter(r => r.status === 'recebido').map(r => +r.valor || 0)), previsto = soma(recs.filter(r => r.status === 'previsto').map(r => +r.valor || 0));
     const minhasV = vs.filter(v => v.clienteId === id), cm = { [id]: c };
     const vAg = minhasV.filter(v => v.status === 'agendada').sort(Agenda.asc), vRe = minhasV.filter(v => v.status === 'realizada').sort(Agenda.desc), vCa = minhasV.filter(v => v.status === 'cancelada').sort(Agenda.desc);
@@ -230,7 +229,7 @@ const Cad = (() => {
     pinta();
     el.onclick = async e => {
       const t = e.target, ab = t.closest('[data-aba]'), a = t.closest('[data-a]')?.dataset.a, vid = t.closest('[data-vid]');
-      if (ab) { aba = ab.dataset.aba; try { history.replaceState(null, '', `#/cliente?id=${id}&aba=${aba}`); } catch (_) {} return pinta(); }
+      if (ab) { aba = ab.dataset.aba; try { history.replaceState(history.state, '', `#/cliente?id=${id}&aba=${aba}`); } catch (_) {} return pinta(); }
       if (vid) { if (await Agenda.abrir(+vid.dataset.vid)) App.ir(); return; }
       if (a === 'visita') { if (await Agenda.nova({ clienteId: id })) App.ir(); }
       else if (a === 'gps') {

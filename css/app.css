@@ -19,7 +19,7 @@ details.card summary{font-weight:700;font-size:1.05rem;min-height:30px;cursor:po
 details.card[open] summary{margin-bottom:12px}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:10px 16px;border:0;border-radius:12px;background:var(--prim);color:var(--ptx);font-weight:700;font-size:1rem;font-family:inherit;text-decoration:none;cursor:pointer;margin-top:10px}
 .btn.sec{background:transparent;color:var(--prim);border:2px solid var(--prim)}
-.btn.perigo{background:var(--perigo);color:#fff}
+.btn.perigo{background:var(--perigo);color:#fff}html[data-tema=escuro] .btn.perigo{color:var(--ptx)}
 .btn.mini{width:auto;min-height:40px;padding:6px 14px;margin:0;font-size:.9rem}
 .campo{display:block;margin-bottom:12px}
 .campo span{display:block;font-size:.88rem;font-weight:600;color:var(--mudo);margin-bottom:4px}
@@ -44,7 +44,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 #toast.show{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 .linha{flex-wrap:wrap}
-.doc{background:#fff;color:#111;border:1px solid var(--bd);border-radius:12px;padding:18px;font-size:.95rem}
+.doc{--tx:#111;--mudo:#5D6B64;--s-rascunho:#3FA7D6;--s-enviado:#E89B1C;--s-aprovado:#D92F66;--s-execucao:#2E9E6B;--s-concluido:#7A2A6E;--s-fora:#6B7280;background:#fff;color:#111;border:1px solid var(--bd);border-radius:12px;padding:18px;font-size:.95rem}
 .doc h2{font-size:1.2rem;margin:0 0 6px}.doc h3{font-size:1rem;margin:14px 0 4px}
 .doc table{width:100%;border-collapse:collapse}.doc th,.doc td{padding:6px 4px;border-bottom:1px solid #ccc;text-align:left}
 .doc .d,.doc th.d,.doc td.d{text-align:right;white-space:nowrap}
@@ -58,10 +58,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .logo-emp{max-width:96px;max-height:72px;object-fit:contain;background:#fff;border-radius:8px;padding:4px;flex:none}
 .marca-nome{font-size:1.3rem;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
 .marca-tel{color:var(--mudo);margin-top:2px}
-.etq{display:inline-block;font-size:.7rem;font-weight:800;padding:1px 9px;border-radius:99px;border:1.5px solid currentColor;white-space:nowrap}
+.etq{display:inline-block;font-size:.78rem;font-weight:800;padding:1px 9px;border-radius:99px;border:1.5px solid currentColor;white-space:nowrap}
 .pg-zero{color:var(--mudo)}.pg-parcial{color:var(--aviso)}.pg-pago{color:var(--ok)}
 
-:root{--c-prox:#2B6CB0;--c-hoje:#B45F06;--c-real:#2E7D4F;--c-canc:#B3382C;--c-atr:#8B3FA0}
+:root{--c-prox:#2B6CB0;--c-hoje:#9A5105;--c-real:#2E7D4F;--c-canc:#B3382C;--c-atr:#8B3FA0}
 html[data-tema=escuro]{--c-prox:#7DB4EA;--c-hoje:#F2A83B;--c-real:#6FC08F;--c-canc:#E27B6E;--c-atr:#C98BE0}
 .v-prox{--cor:var(--c-prox)}.v-hoje{--cor:var(--c-hoje)}.v-real{--cor:var(--c-real)}.v-canc{--cor:var(--c-canc)}.v-atr{--cor:var(--c-atr)}
 .e-prox{color:var(--c-prox)}.e-hoje{color:var(--c-hoje)}.e-real{color:var(--c-real)}.e-canc{color:var(--c-canc)}.e-atr{color:var(--c-atr)}
@@ -159,9 +159,9 @@ table.cmp tr.tot td{font-weight:800;border-top:2px solid var(--bd)}
 .mini-fotos{display:flex;gap:3px;margin-top:4px}.mini-fotos img{width:34px;height:34px;object-fit:cover;border-radius:5px;border:1px solid var(--bd)}
 .doc .fotos img{width:110px;height:110px;cursor:default}
 /* Prioridade */
-.prio{display:inline-block;font-weight:800;font-size:.7rem;line-height:1.45;font-family:inherit;padding:1px 9px;margin:4px 0 0;border-radius:99px;border:1.5px solid currentColor;background:transparent;vertical-align:baseline;white-space:nowrap;box-sizing:border-box}
+.prio{display:inline-block;font-weight:800;font-size:.78rem;line-height:1.45;font-family:inherit;padding:1px 9px;margin:4px 0 0;border-radius:99px;border:1.5px solid currentColor;background:transparent;vertical-align:baseline;white-space:nowrap;box-sizing:border-box}
 button.prio{min-height:0;height:auto;cursor:pointer;-webkit-appearance:none;appearance:none}
-.p-urgente{color:var(--perigo)}.p-alta{color:var(--ac)}.p-normal{color:var(--mudo)}.p-baixa{color:var(--mudo);opacity:.75}
+.p-urgente{color:var(--perigo)}.p-alta{color:var(--ac)}.p-normal{color:var(--mudo)}.p-baixa{color:var(--mudo)}
 .p-urgente:is(button){background:color-mix(in srgb,var(--perigo) 10%,transparent)}
 /* botão voltar no topo */
 .topo-l{display:flex;align-items:center;gap:8px}
@@ -173,3 +173,9 @@ html[data-tema=escuro] .topo .voltar{background:rgba(0,0,0,.15)}
 .filtros>select,.filtros>.ordem{flex:1 1 200px;margin:0}
 .ordem{display:block;margin:0 0 6px}
 .ordem span{display:block;font-size:.82rem;font-weight:600;color:var(--mudo);margin-bottom:3px}
+/* Texto colorido no tema claro: as cores do infográfico são claras demais para letra pequena sobre branco.
+   Misturadas com a cor do texto chegam a pelo menos 4,5:1 (WCAG 1.4.3). As linhas, bolinhas e bordas continuam com a cor pura. */
+html:not([data-tema=escuro]) .etq.st,.doc .etq.st,html:not([data-tema=escuro]) .pe.atual .pt,html:not([data-tema=escuro]) .pe.atual .pn,html:not([data-tema=escuro]) .pe.feito .pn{color:color-mix(in srgb,var(--sc) 58%,var(--tx))}
+html:not([data-tema=escuro]) .p-alta{color:color-mix(in srgb,var(--ac) 58%,var(--tx))}
+html:not([data-tema=escuro]) .cst-cotacao{color:color-mix(in srgb,var(--s-enviado) 58%,var(--tx))}
+html[data-tema=escuro] .pe.feito .pb{color:var(--ptx)}

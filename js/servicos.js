@@ -24,7 +24,7 @@ const Srv = (() => {
       await DB.salvar('atividades', { servicoId: sid, descricao: a.descricao, tipoServicoId: a.tipoServicoId, executorId: a.executorId, valor: a.valor, repasseTipo: a.repasseTipo, repasseValor: a.repasseValor,
         repasse: c.rep[i], prazo: null, status: 'pendente', statusTerceiro: a.statusTerceiro || 'na', fotos: a.fotos || [] });
     for (const r of await DB.porIndice('recebimentos', 'orcamentoId', o.id)) { r.servicoId = sid; await DB.salvar('recebimentos', r); } // pagamentos do pedido passam para o serviço
-    o.servicoId = sid; o.status = 'aprovado'; await DB.salvar('orcamentos', o);
+    o.servicoId = sid; if (o.status !== 'execucao' && o.status !== 'concluido') o.status = 'aprovado'; await DB.salvar('orcamentos', o);
     return sid;
   }
 
@@ -87,6 +87,15 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
       o.servicoId = id; const e = await DB.obter('executores', o.executorId);
       if (!a || ['valor', 'repasseTipo', 'repasseValor', 'executorId'].some(k => o[k] !== a[k])) o.repasse = repasseCalc(s, ats, o, { ...ex, ...(e ? { [e.id]: e } : {}) });
       await DB.salvar('atividades', o);
+      if (!a || o.valor !== a.valor) await recalcRepasses();
+    };
+    // Com a base "serviço + material", a parte do material de cada atividade depende do valor das outras:
+    // ao incluir, excluir ou mudar o valor de uma atividade, o repasse de todas é refeito.
+    const recalcRepasses = async () => {
+      if (App.cfg.basePerc !== 'servicoMaterial' || s.fornecedor !== 'marceneiro' || !(s.materiais || []).length) return;
+      const l = (await DB.porIndice('atividades', 'servicoId', id)).sort((x, y) => x.id - y.id), exs = Object.fromEntries((await DB.todos('executores')).map(x => [x.id, x]));
+      const rep = Orc.calcular({ fornecedor: s.fornecedor }, l, s.materiais, exs).rep;
+      for (const [i, x] of l.entries()) if (Math.abs((+x.repasse || 0) - rep[i]) > 0.004) { x.repasse = rep[i]; await DB.salvar('atividades', x); }
     };
     el.onclick = async e => {
       const row = e.target.closest('[data-at]'), b = e.target.closest('[data-a]');
@@ -98,7 +107,7 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
         if (v === 'fotos') return App.ir();
         if (['pendente', 'andamento', 'concluida'].includes(v)) { a.status = v; await DB.salvar('atividades', a); if (v !== 'pendente' && s.status === 'andamento') await sitPedido(s, 'execucao', 'aprovado'); }
         else if (v === 'editar') await form(a);
-        else if (v === 'excluir' && await confirmar('Excluir esta atividade?', 'Excluir', true)) await DB.excluir('atividades', a.id);
+        else if (v === 'excluir' && await confirmar('Excluir esta atividade?', 'Excluir', true)) { await DB.excluir('atividades', a.id); await recalcRepasses(); }
         else return;
         return App.ir();
       }
@@ -123,6 +132,7 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
         if (!await confirmar('Excluir este serviço e suas atividades?', 'Excluir', true)) return;
         for (const x of ats) await DB.excluir('atividades', x.id);
         for (const v of await DB.todos('visitas')) if (v.servicoId === id) { v.servicoId = null; await DB.salvar('visitas', v); }
+        for (const c of await DB.porIndice('compras', 'servicoId', id)) { c.servicoId = null; await DB.salvar('compras', c); } // compras do serviço viram compras gerais da oficina
         if (s.orcamentoId) { const o = await DB.obter('orcamentos', s.orcamentoId); if (o) { o.servicoId = null; await DB.salvar('orcamentos', o); } }
         await DB.excluir('servicos', id); location.hash = '#/servicos';
       }
