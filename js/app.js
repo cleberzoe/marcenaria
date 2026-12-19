@@ -19,7 +19,7 @@ const App = (() => {
     const t = cfg.tema || 'auto', escuro = t === 'escuro' || (t === 'auto' && mq.matches);
     document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
     try { localStorage.setItem('tema', t); } catch (_) {}
-    $('meta[name=theme-color]').content = escuro ? '#1B2622' : '#2F5D50';
+    $('meta[name=theme-color]').content = escuro ? '#1F3D35' : '#2F5D50';
   }
 
   // ---- avisos e diálogos
@@ -197,10 +197,13 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
       const marca = nomeEmp || logo
         ? `<div class="card marca">${logo ? `<img class="logo-emp" src="${logo}" alt="Logotipo">` : ''}<div><div class="marca-nome">${esc(nomeEmp || 'Minha marcenaria')}</div>${cfg.empresaTel ? `<div class="marca-tel">${esc(cfg.empresaTel)}</div>` : ''}</div></div>`
         : '<a class="alerta" style="display:block;text-decoration:none" href="#/config">Cadastre o nome e o logotipo da sua empresa em Configurações → Dados da empresa.</a>';
+      // um painel só, com uma linha tocável por lembrete; atrasos (urgente) primeiro e em vermelho
+      itens.sort((a, b) => !!b.urgente - !!a.urgente);
       el.innerHTML = marca + (itens.length
-        ? itens.map(i => `<div class="alerta">${esc(i.texto)}${i.href ? ` <a href="${i.href}">${esc(i.acao || 'Abrir')}</a>` : ''}</div>`).join('')
-        : `<div class="card vazio">Nenhum lembrete por enquanto.</div>`) + blocos +
-        `<div class="card"><h2>Atalhos</h2><a class="btn" href="#/orcamentos">Pedidos</a><a class="btn sec" href="#/agenda">Agenda de visitas</a></div>`;
+        ? `<div class="card lembretes"><h2>Lembretes</h2>${itens.map(i => i.href
+            ? `<a class="linha${i.urgente ? ' urg' : ''}" href="${i.href}"><span>${esc(i.texto)}</span><span aria-hidden="true">›</span></a>`
+            : `<div class="linha${i.urgente ? ' urg' : ''}"><span>${esc(i.texto)}</span></div>`).join('')}</div>`
+        : `<div class="card vazio">Nenhum lembrete por enquanto.</div>`) + blocos;
     }
   });
 

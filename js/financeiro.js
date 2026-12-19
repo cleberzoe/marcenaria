@@ -56,7 +56,7 @@ const Fin = (() => {
 <div class="card" style="margin-top:12px"><h2>Recebimentos</h2>${L('Valor do serviço', moeda(s.valorTotal))}${s.pagForma ? L('Forma combinada', esc(Orc.pagTexto(s, s.valorTotal))) : ''}${L('Já recebido', moeda(c.recebido))}${c.previsto ? L('Previsto (a vencer)', moeda(c.previsto)) : ''}${L('Saldo a receber', moeda(c.saldo), 1)}
   ${rs.map(r => `<div class="linha" data-rec="${r.id}" role="button" tabindex="0" style="cursor:pointer"><span>${moeda(r.valor)}<small>${r.status === 'recebido' ? 'Recebido em ' + data(r.dataRecebida) : 'Vence em ' + data(r.vencimento)} · ${rotForma(r)}</small></span><b>${r.status === 'recebido' ? 'Recebido' : r.vencimento < h ? 'Vencido' : 'Previsto'}</b></div>`).join('')}
   <button class="btn" data-a="novo">+ Registrar recebimento</button><button class="btn sec" data-a="parcelas">Gerar parcelas previstas</button></div>
-${cartaoEx('terceiro', 'Repasses a TERCEIRIZADOS', 'Nenhum terceirizado neste serviço.', 'bloco-terc')}${cartaoEx('auxiliar', 'Pagamentos a auxiliares', 'Nenhum auxiliar neste serviço.')}
+${cartaoEx('terceiro', 'Repasses a terceirizados', 'Nenhum terceirizado neste serviço.', 'bloco-terc')}${cartaoEx('auxiliar', 'Pagamentos a auxiliares', 'Nenhum auxiliar neste serviço.')}
 ${qd.html}`;
 
     const formaPad = padroesPag(s).forma || 'pix';
@@ -128,7 +128,7 @@ ${qd.html}`;
   }
   let per = null; // período escolhido (criado na primeira abertura: mês atual)
   // grupos por forma, cada um abre a lista dos lançamentos
-  const blocoFormas = (l, linhaDe, vazio) => porForma(l).map(([k, n, itens, v]) => `<details class="forma f-${k}"><summary><span>${esc(n)} <small>${itens.length} lançamento(s)</small></span><b>${moeda(v)}</b></summary>${itens.map(linhaDe).join('')}</details>`).join('') || `<p class="dica">${vazio}</p>`;
+  const blocoFormas = (l, linhaDe, vazio) => porForma(l).map(([k, n, itens, v]) => `<details class="forma f-${k}"><summary><span>${esc(n)} <small>${itens.length} ${itens.length === 1 ? 'lançamento' : 'lançamentos'}</small></span><b>${moeda(v)}</b></summary>${itens.map(linhaDe).join('')}</details>`).join('') || `<p class="dica">${vazio}</p>`;
 
   // ---------- visão geral
   async function principal(el) {
@@ -146,16 +146,19 @@ ${qd.html}`;
     const linRec = r => `<a class="linha" href="${hrefRec(r)}"><span>${quem(r)}<small>${data(r.dataRecebida)} · ${mv.origem(r) === 'pedido' ? 'Pedido' : 'Serviço avulso'} · ${esc(rotForma(r))}</small></span><b>${moeda(r.valor)}</b></a>`;
     const linPag = p => `<a class="linha" href="#/fin-servico?id=${p.servicoId}"><span>${esc(ex[p.executorId]?.nome || '?')}<small>${data(p.data)} · ${smx[p.servicoId] ? esc(Srv.rotulo(smx[p.servicoId]) + ' · ' + (cm[smx[p.servicoId].clienteId]?.nome || '')) : ''} · ${esc(rotForma(p))}</small></span><b>${moeda(p.valor)}</b></a>`;
     const linDesp = x => `<div class="linha"><span>${esc(x.descricao)}<small>${data(x.data)} · ${esc(Desp.CN[x.categoria] || '')} · ${esc(rotForma(x))}</small></span><b>${moeda(x.valor)}</b></div>`;
+    const rotPer = iv.rotulo.charAt(0).toUpperCase() + iv.rotulo.slice(1), saidas = arred(mv.totPagT + mv.totPagA + mv.totDesp);
     el.innerHTML = `${App.seletorPeriodo(per)}
-<div class="card"><h2>Movimento: ${esc(iv.rotulo.charAt(0).toUpperCase() + iv.rotulo.slice(1))}</h2>${L('Recebido de pedidos', moeda(mv.recPed))}${L('Recebido de serviços avulsos', moeda(mv.recAv))}${L('Total recebido', moeda(mv.totRec), 1)}
+<div class="card saldo"><span class="rot">Saldo de ${esc(per.modo === 'mes' ? iv.rotulo : rotPer)}</span><strong class="v${mv.saldo < 0 ? ' neg' : ''}">${moeda(mv.saldo)}</strong>
+  <div class="par"><span>Recebido<b>${moeda(mv.totRec)}</b></span><span>Saídas<b>${moeda(saidas)}</b></span></div></div>
+<div class="card"><h2>Movimento: ${esc(rotPer)}</h2>${L('Recebido de pedidos', moeda(mv.recPed))}${L('Recebido de serviços avulsos', moeda(mv.recAv))}${L('Total recebido', moeda(mv.totRec), 1)}
   ${L('(−) Pago a terceirizados', moeda(mv.totPagT))}${L('(−) Pago a auxiliares', moeda(mv.totPagA))}${L('(−) Despesas', moeda(mv.totDesp))}${L('Saldo do período', moeda(mv.saldo), 1)}</div>
 <div class="card"><h2>Recebido por forma de pagamento</h2>${blocoFormas(mv.rec, linRec, 'Nenhum recebimento no período.')}</div>
-<div class="card bloco-terc"><h2>Pago a TERCEIRIZADOS por forma</h2>${blocoFormas(mv.pagT, linPag, 'Nenhum pagamento a terceirizados no período.')}</div>
+<div class="card"><h2>Pago a terceirizados por forma</h2>${blocoFormas(mv.pagT, linPag, 'Nenhum pagamento a terceirizados no período.')}</div>
 ${mv.pagA.length ? `<div class="card"><h2>Pago a auxiliares por forma</h2>${blocoFormas(mv.pagA, linPag, '')}</div>` : ''}
 ${mv.desp.length ? `<div class="card"><h2>Despesas por forma</h2>${blocoFormas(mv.desp, linDesp, '')}<a class="btn mini sec" style="margin-top:10px" href="#/despesas">Abrir despesas</a></div>` : ''}
 <div class="card"><h2>Pendências (todas as datas)</h2>${L('A receber (saldo dos serviços)', moeda(aReceber), 1)}${L('Parcelas vencidas', moeda(soma(prev.filter(r => r.vencimento < h).map(r => r.valor))), 1)}${L('A repassar aos terceirizados', moeda(aRepT), 1)}${L('A pagar a auxiliares', moeda(aRepA), 1)}</div>
 <div class="card"><h2>Recebimentos previstos</h2>${prev.map(r => link(sm[r.servicoId], `${nome(sm[r.servicoId])}<small>${r.vencimento < h ? 'Vencido em ' : 'Vence em '}${data(r.vencimento)}</small>`, moeda(r.valor))).join('') || '<p class="dica">Nenhuma parcela prevista.</p>'}</div>
-${[['terceiro', 'Repasses a TERCEIRIZADOS'], ['auxiliar', 'Pagamentos a auxiliares']].map(([t, tt]) => `<div class="card"><h2>${tt}</h2>${reps.filter(r => ex[r.eid]?.tipo === t).map(({ s, eid, x }) => link(s, `${esc(ex[eid]?.nome || '?')}<small>${nome(s)}</small>`, moeda(x.saldo))).join('') || '<p class="dica">Nada a pagar.</p>'}</div>`).join('')}`;
+${[['terceiro', 'Repasses a terceirizados'], ['auxiliar', 'Pagamentos a auxiliares']].map(([t, tt]) => `<div class="card"><h2>${tt}</h2>${reps.filter(r => ex[r.eid]?.tipo === t).map(({ s, eid, x }) => link(s, `${esc(ex[eid]?.nome || '?')}<small>${nome(s)}</small>`, moeda(x.saldo))).join('') || '<p class="dica">Nada a pagar.</p>'}</div>`).join('')}`;
     App.ligarPeriodo(el, per, () => principal(el));
   }
 
@@ -186,7 +189,7 @@ ${[['terceiro', 'Repasses a TERCEIRIZADOS'], ['auxiliar', 'Pagamentos a auxiliar
     const pedSt = Object.keys(Orc.STATUS).map(k => [k, peds.filter(o => o.status === k)]).filter(([, l]) => l.length);
     const visP = vs.filter(v => dentro(v.data)), vCont = k => visP.filter(v => v.status === k).length;
     const formasRec = porForma(mv.rec), formasPag = porForma(mv.pag);
-    const totaisForma = l => l.map(([k, n, it, v]) => `<div class="linha forma-tot f-${k}"><span>${esc(n)}<small>${it.length} lançamento(s)</small></span><b>${moeda(v)}</b></div>`).join('') || '<p class="dica">Nenhum lançamento.</p>';
+    const totaisForma = l => l.map(([k, n, it, v]) => `<div class="linha forma-tot f-${k}"><span>${esc(n)}<small>${it.length} ${it.length === 1 ? 'lançamento' : 'lançamentos'}</small></span><b>${moeda(v)}</b></div>`).join('') || '<p class="dica">Nenhum lançamento.</p>';
     const lucroSoma = arred(soma(custoConc.map(x => x.c.lucro)));
     const rotulo = iv.rotulo.charAt(0).toUpperCase() + iv.rotulo.slice(1);
 
@@ -227,7 +230,7 @@ ${sintetico}${analitico}</article>
   App.provedoresLembrete.push(async () => {
     const { ss, rs, cm } = await tudo(), sm = mapa(ss), lim = Orc.addDias(hoje(), 1);
     return rs.filter(r => r.status === 'previsto' && r.vencimento <= lim && sm[r.servicoId] && sm[r.servicoId].status !== 'cancelado').sort((a, b) => a.vencimento.localeCompare(b.vencimento))
-      .map(r => ({ texto: `Recebimento de ${moeda(r.valor)} (${cm[sm[r.servicoId].clienteId]?.nome || ''}) ${r.vencimento < hoje() ? 'venceu' : 'vence'} em ${data(r.vencimento)}.`, href: '#/fin-servico?id=' + r.servicoId, acao: 'Abrir' }));
+      .map(r => ({ texto: `Recebimento de ${moeda(r.valor)} (${cm[sm[r.servicoId].clienteId]?.nome || ''}) ${r.vencimento < hoje() ? 'venceu' : 'vence'} em ${data(r.vencimento)}.`, href: '#/fin-servico?id=' + r.servicoId, acao: 'Abrir', urgente: r.vencimento < hoje() }));
   });
   App.rota('financeiro', { titulo: 'Financeiro', render: principal });
   App.rota('fin-servico', { titulo: 'Financeiro do serviço', nav: 'servicos', render: servico });

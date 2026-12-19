@@ -45,7 +45,7 @@ const Srv = (() => {
     el.innerHTML = `<button class="btn" data-n>Novo serviço avulso</button>
       <div class="filtros"><select id="fil" aria-label="Situação"><option value="">Todos</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${Orc.seletorOrdem('servicos')}</div>
       <div class="card" style="margin-top:12px">${l.map(({ s, prio, visita }) => { const a = ats.filter(x => x.servicoId === s.id);
-        return `<a class="linha" href="#/servico?id=${s.id}"><span>${esc(rotulo(s))} · ${esc(nome[s.clienteId] || '?')}<small>${esc(s.descricao || '')} · ${ST[s.status]} · ${a.filter(x => x.status === 'concluida').length}/${a.length} atividades${Orc.txtVisita(visita)}</small>${Orc.etqPrio({ prioridade: prio })}</span><b>${moeda(s.valorTotal)}</b></a>`; }).join('')
+        return `<a class="linha" href="#/servico?id=${s.id}"><span><span class="nm">${esc(nome[s.clienteId] || '?')}</span><small>${esc(s.descricao || '')} · ${ST[s.status]} · ${a.filter(x => x.status === 'concluida').length}/${a.length} atividades${Orc.txtVisita(visita)}</small>${Orc.etqPrio({ prioridade: prio })}</span><span><b>${moeda(s.valorTotal)}</b><span class="num">${esc(rotulo(s))}</span></span></a>`; }).join('')
         || `<div class="vazio">${ss.length ? 'Nenhum serviço nesta situação.' : 'Nenhum serviço ainda. Aprove um pedido ou toque em “Novo serviço avulso”.'}</div>`}</div>`;
     el.querySelector('#fil').onchange = e => { filtro = e.target.value; lista(el); };
     el.querySelector('[data-n]').onclick = async () => {
@@ -69,7 +69,7 @@ const Srv = (() => {
     const linA = a => `<div class="linha" data-at="${a.id}" role="button" tabindex="0" style="cursor:pointer"><span>${lT(a) ? '<span class="tag">TERCEIRIZADO</span>' : ''}${esc(a.descricao)}<small>${esc(tn[a.tipoServicoId] || '')} · ${lT(a) ? 'Terceirizado: ' : ''}${esc(ex[a.executorId]?.nome || '?')} · ${moeda(a.valor)}${lT(a) ? ` · repasse ${moeda(a.repasse)} · ${Orc.STT[a.statusTerceiro]}` : (a.repasse ? ` · combinado ${moeda(a.repasse)}` : '')}${a.prazo ? ' · prazo ' + data(a.prazo) : ''}</small>${Cad.miniFotos(a.fotos)}</span><b>${STA[a.status]}</b></div>`;
     const prop = ats.filter(a => !lT(a)), terc = ats.filter(lT);
     const blocoAt = (prop.length ? '<h3 style="margin:6px 0">Execução própria e auxiliares</h3>' + prop.map(linA).join('') : '') +
-      (terc.length ? `<div class="bloco-terc"><h3 style="margin:6px 0">Executados por TERCEIRIZADOS</h3>${terc.map(linA).join('')}<div class="linha"><span>Total de repasse aos terceirizados</span><b>${moeda(soma(terc.map(a => +a.repasse || 0)))}</b></div></div>` : '') || '<p class="dica">Nenhuma atividade.</p>';
+      (terc.length ? `<div class="bloco-terc"><h3 style="margin:6px 0">Executados por terceirizados</h3>${terc.map(linA).join('')}<div class="linha"><span>Total de repasse aos terceirizados</span><b>${moeda(soma(terc.map(a => +a.repasse || 0)))}</b></div></div>` : '') || '<p class="dica">Nenhuma atividade.</p>';
     el.innerHTML = `<div class="card"><h2>${esc(rotulo(s))} · ${esc(s.descricao || '')}</h2>
   ${L('Cliente', esc(c.nome || ''))}${L('Situação', ST[s.status])}${L('Início', data(s.dataInicio))}${L('Conclusão', data(s.dataConclusao))}${L('Garantia até', data(s.garantiaAte))}${L('Valor total', moeda(s.valorTotal))}
   ${dif ? `<p class="dica">As atividades somam ${moeda(soma(ats.map(a => +a.valor || 0)))}, diferente do valor total.</p>` : ''}</div>
@@ -195,7 +195,7 @@ ${rodape(`<a class="btn" data-w target="_blank" rel="noopener" href="${esc((t.te
       out.push({ texto: `A garantia do serviço ${rotulo(s)} (${nome[s.clienteId] || ''}) termina em ${data(s.garantiaAte)}.`, href: '#/servico?id=' + s.id, acao: 'Abrir' });
     for (const a of await DB.todos('atividades')) { const s = mapa[a.servicoId];
       if (s && s.status === 'andamento' && a.status !== 'concluida' && a.prazo && a.prazo <= Orc.addDias(h, 1))
-        out.push({ texto: `${a.prazo < h ? 'Prazo vencido' : 'Prazo próximo'} (${data(a.prazo)}): ${a.descricao} — ${nome[s.clienteId] || ''}.`, href: '#/servico?id=' + s.id, acao: 'Abrir' }); }
+        out.push({ texto: `${a.prazo < h ? 'Prazo vencido' : 'Prazo próximo'} (${data(a.prazo)}): ${a.descricao} — ${nome[s.clienteId] || ''}.`, href: '#/servico?id=' + s.id, acao: 'Abrir', urgente: a.prazo < h }); }
     return out;
   });
   App.rota('servicos', { titulo: 'Serviços', render: lista });

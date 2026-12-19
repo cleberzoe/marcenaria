@@ -10,12 +10,15 @@
 <script>try{var t=localStorage.getItem('tema')||'auto';var e=t==='escuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.tema=e?'escuro':'claro'}catch(_){}</script>
 <style>
 :root{--bg:#F2F4F1;--sup:#fff;--tx:#1B2420;--mudo:#5D6B64;--prim:#2F5D50;--ptx:#fff;--ac:#B8892B;--bd:#D5DDD8;--perigo:#B3382C;--ok:#2E7D4F;--avbg:#FBF1D6;--aviso:#8A5F00;--info:#E8F1EE;
- --s-rascunho:#3FA7D6;--s-enviado:#E89B1C;--s-aprovado:#D92F66;--s-execucao:#2E9E6B;--s-concluido:#7A2A6E;--c-prox:#2B6CB0;--c-hoje:#B45F06;--c-real:#2E7D4F;--c-canc:#B3382C;--c-atr:#8B3FA0}
-html[data-tema=escuro]{--bg:#111815;--sup:#1B2622;--tx:#E6EDE9;--mudo:#95A59D;--prim:#6FB59F;--ptx:#0E1713;--ac:#D9A94A;--bd:#2C3A34;--perigo:#E27B6E;--ok:#6FC08F;--avbg:#2E2711;--aviso:#E0B34F;--info:#1F2E29;color-scheme:dark}
+ --s-rascunho:#806A4C;--s-enviado:#9C5F2A;--s-aprovado:#8E3B34;--s-execucao:#2F5D50;--s-concluido:#3B2A20;--c-prox:#2F5D50;--c-hoje:#8A5F00;--c-real:#3B2A20;--c-canc:#6B7280;--c-atr:#B3382C}
+html[data-tema=escuro]{--bg:#111815;--sup:#1B2622;--tx:#E6EDE9;--mudo:#95A59D;--prim:#6FB59F;--ptx:#0E1713;--ac:#D9A94A;--bd:#2C3A34;--perigo:#E27B6E;--ok:#6FC08F;--avbg:#2E2711;--aviso:#E0B34F;--info:#1F2E29;color-scheme:dark;
+ --s-rascunho:#CBB892;--s-enviado:#E39A5C;--s-aprovado:#E0847A;--s-execucao:#6FB59F;--s-concluido:#B59A85;--c-prox:#6FB59F;--c-hoje:#E0B34F;--c-real:#B59A85;--c-canc:#9AA3AF;--c-atr:#E27B6E}
+html[data-tema=escuro] .topo{background:#1F3D35;color:#E6EDE9}
+@font-face{font-family:"Figtree";src:url(fonts/figtree.woff2) format("woff2");font-weight:300 900;font-style:normal;font-display:swap}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:150px}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.6 "Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--prim)}
 .topo{position:sticky;top:0;z-index:10;background:var(--prim);color:var(--ptx);padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
 .topo-l{display:flex;align-items:center;gap:10px;max-width:1100px;margin:0 auto}
@@ -109,12 +112,12 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 <article class="topico" id="menu"><h3>Menu inferior e navegação</h3>
 <p>A barra no rodapé leva às telas mais usadas:</p>
 <table><tr><th>Botão</th><th>O que abre</th></tr>
-<tr><td>🏠 Início</td><td>Lembretes do dia, pedidos em aberto (ordenados como você escolher) e atalhos.</td></tr>
-<tr><td>📋 Pedidos</td><td>Todos os orçamentos e pedidos, com filtro por situação.</td></tr>
-<tr><td>🔨 Serviços</td><td>Serviços em andamento, concluídos e cancelados, inclusive os avulsos.</td></tr>
-<tr><td>📅 Agenda</td><td>Calendário e listas de visitas.</td></tr>
-<tr><td>💰 Financeiro</td><td>Recebimentos, pagamentos a terceiros e despesas por período e forma de pagamento.</td></tr>
-<tr><td>☰ Mais</td><td>Cadastros, compras, despesas, relatórios, configurações e esta ajuda.</td></tr></table></article>
+<tr><td>Início</td><td>Lembretes do dia e pedidos em aberto (ordenados como você escolher).</td></tr>
+<tr><td>Pedidos</td><td>Todos os orçamentos e pedidos, com filtro por situação.</td></tr>
+<tr><td>Serviços</td><td>Serviços em andamento, concluídos e cancelados, inclusive os avulsos.</td></tr>
+<tr><td>Agenda</td><td>Calendário e listas de visitas.</td></tr>
+<tr><td>Financeiro</td><td>Recebimentos, pagamentos a terceiros e despesas por período e forma de pagamento.</td></tr>
+<tr><td>Mais</td><td>Cadastros, compras, despesas, relatórios, configurações e esta ajuda.</td></tr></table></article>
 <article class="topico" id="config-inicial"><h3>O que configurar primeiro</h3>
 <ol><li><b>Dados da empresa</b>: nome, telefone, logotipo e rodapé do orçamento (<span class="bt">Mais → Configurações → Dados da empresa</span>).</li>
 <li><b>Pedidos e terceirização</b>: percentual padrão do terceirizado, validade do orçamento e garantia.</li>
@@ -128,9 +131,9 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 <section class="cap" id="inicio" data-ic="🏠" data-t="Tela inicial">
 <h2><span class="ic">🏠</span>Tela inicial</h2><p class="sub">O resumo do dia: avisos, pedidos em aberto e prioridades.</p>
 <article class="topico" id="lembretes"><h3>Lembretes automáticos</h3>
-<p>O sistema avisa, em quadros amarelos, sobre:</p>
+<p>O quadro <b>Lembretes</b> avisa sobre:</p>
 <ul><li>visitas atrasadas, de hoje e de amanhã;</li><li>orçamentos enviados que vencem nos próximos 3 dias;</li><li>pedidos recorrentes que estão chegando;</li><li>parcelas a receber vencidas ou vencendo;</li><li>prazos de atividades e garantias que estão terminando;</li><li>compras pagas cujo material ainda não foi marcado como recebido;</li><li>backup atrasado.</li></ul>
-<p>Cada aviso tem um link para abrir direto o item.</p></article>
+<p>Toque na linha do aviso para abrir direto o item. O que está atrasado ou vencido aparece primeiro, em vermelho.</p></article>
 <article class="topico" id="prioridade"><h3>Pedidos em aberto e prioridade</h3>
 <p>O quadro <b>Pedidos em aberto</b> mostra os pedidos nas situações Orçamento, Enviado, Aprovado e Em execução, ordenados pela <b>prioridade</b>: Urgente, Alta, Normal e Baixa.</p>
 <p>No campo <b>Ordenar por</b> você escolhe outra ordem: <b>Prioridade</b>, <b>Data da próxima visita</b> (a visita agendada mais próxima do pedido; atrasadas primeiro e pedidos sem visita no fim) ou <b>Valor do serviço</b> (do maior para o menor). A escolha fica guardada no aparelho. As telas Pedidos e Serviços têm o mesmo campo, cada uma com a sua escolha.</p>
