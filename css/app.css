@@ -168,3 +168,8 @@ button.prio{min-height:0;height:auto;cursor:pointer;-webkit-appearance:none;appe
 .topo .voltar{flex:none;width:44px;height:40px;margin:-4px 0 -4px -8px;border:0;border-radius:10px;background:rgba(255,255,255,.14);color:var(--ptx);font-size:1.9rem;line-height:1;padding:0 0 4px;cursor:pointer}
 html[data-tema=escuro] .topo .voltar{background:rgba(0,0,0,.15)}
 .topo .voltar:focus-visible{outline:3px solid var(--ac)}
+/* filtro de situação + "Ordenar por" (Início, Pedidos e Serviços) */
+.filtros{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:end}
+.filtros>select,.filtros>.ordem{flex:1 1 200px;margin:0}
+.ordem{display:block;margin:0 0 6px}
+.ordem span{display:block;font-size:.82rem;font-weight:600;color:var(--mudo);margin-bottom:3px}

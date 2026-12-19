@@ -32,21 +32,26 @@ const Srv = (() => {
   // "so" limita a troca a pedidos que estão nessa situação (ex.: só passa para Em execução quem está Aprovado)
   const sitPedido = async (s, st, so) => { if (!s.orcamentoId) return; const o = await DB.obter('orcamentos', s.orcamentoId); if (o && o.status !== st && (!so || o.status === so)) { o.status = st; await DB.salvar('orcamentos', o); } };
 
+  // prioridade do serviço: a do pedido de origem; o serviço avulso tem a sua
+  const prioSrv = (s, om) => Orc.prioDe(s.orcamentoId && om[s.orcamentoId] ? om[s.orcamentoId] : s);
+  const campoPrio = { nome: 'prioridade', rotulo: 'Prioridade', tipo: 'select', opcoes: Object.entries(Orc.PRIO), padrao: 'normal' };
+
   // ---------- lista
   let filtro = 'andamento';
   async function lista(el) {
-    const [ss, cs, ats] = await Promise.all(['servicos', 'clientes', 'atividades'].map(s => DB.todos(s))), nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
-    const l = ss.filter(s => !filtro || s.status === filtro).sort((a, b) => b.id - a.id);
+    const [ss, cs, ats, os, vs] = await Promise.all(['servicos', 'clientes', 'atividades', 'orcamentos', 'visitas'].map(s => DB.todos(s))), nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
+    const om = Object.fromEntries(os.map(o => [o.id, o]));
+    const l = Orc.ordenar(ss.filter(s => !filtro || s.status === filtro).map(s => ({ s, prio: prioSrv(s, om), visita: Orc.proxVisita(vs, s.orcamentoId, s.id), valor: s.valorTotal })), 'servicos', (a, b) => b.s.id - a.s.id);
     el.innerHTML = `<button class="btn" data-n>Novo serviço avulso</button>
-      <select id="fil" style="margin-top:12px"><option value="">Todos</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-      <div class="card" style="margin-top:12px">${l.map(s => { const a = ats.filter(x => x.servicoId === s.id);
-        return `<a class="linha" href="#/servico?id=${s.id}"><span>${esc(rotulo(s))} · ${esc(nome[s.clienteId] || '?')}<small>${esc(s.descricao || '')} · ${ST[s.status]} · ${a.filter(x => x.status === 'concluida').length}/${a.length} atividades</small></span><b>${moeda(s.valorTotal)}</b></a>`; }).join('')
+      <div class="filtros"><select id="fil" aria-label="Situação"><option value="">Todos</option>${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${Orc.seletorOrdem('servicos')}</div>
+      <div class="card" style="margin-top:12px">${l.map(({ s, prio, visita }) => { const a = ats.filter(x => x.servicoId === s.id);
+        return `<a class="linha" href="#/servico?id=${s.id}"><span>${esc(rotulo(s))} · ${esc(nome[s.clienteId] || '?')}<small>${esc(s.descricao || '')} · ${ST[s.status]} · ${a.filter(x => x.status === 'concluida').length}/${a.length} atividades${Orc.txtVisita(visita)}</small>${Orc.etqPrio({ prioridade: prio })}</span><b>${moeda(s.valorTotal)}</b></a>`; }).join('')
         || `<div class="vazio">${ss.length ? 'Nenhum serviço nesta situação.' : 'Nenhum serviço ainda. Aprove um pedido ou toque em “Novo serviço avulso”.'}</div>`}</div>`;
     el.querySelector('#fil').onchange = e => { filtro = e.target.value; lista(el); };
     el.querySelector('[data-n]').onclick = async () => {
       if (!cs.length) return toast('Cadastre um cliente primeiro.');
       const r = await formulario('Novo serviço avulso', [{ nome: 'clienteId', rotulo: 'Cliente', tipo: 'select', opcoes: cs.sort(porNome).map(c => [c.id, c.nome]) }, { nome: 'descricao', rotulo: 'Descrição', obrig: true },
-        { nome: 'valorTotal', rotulo: 'Valor total cobrado (R$)', tipo: 'number', obrig: true }, { nome: 'dataInicio', rotulo: 'Início', tipo: 'date', padrao: hoje() }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number', padrao: App.cfg.garantiaDias }]);
+        { nome: 'valorTotal', rotulo: 'Valor total cobrado (R$)', tipo: 'number', obrig: true }, campoPrio, { nome: 'dataInicio', rotulo: 'Início', tipo: 'date', padrao: hoje() }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number', padrao: App.cfg.garantiaDias }]);
       if (r) location.hash = '#/servico?id=' + await DB.salvar('servicos', { ...r, clienteId: +r.clienteId, status: 'andamento', materiais: [], fornecedor: 'na', dataConclusao: null, garantiaAte: null });
     };
   }
@@ -109,7 +114,7 @@ ${s.status === 'andamento' ? '<button class="btn" data-a="concluir">Concluir ser
       else if (a === 'cancelar' && await confirmar('Cancelar este serviço?', 'Cancelar serviço', true)) { s.status = 'cancelado'; s.dataCancelamento = hoje(); await DB.salvar('servicos', s); App.ir(); }
       else if (a === 'reabrir') { Object.assign(s, { status: 'andamento', dataConclusao: null, garantiaAte: null, dataCancelamento: null }); await DB.salvar('servicos', s); await sitPedido(s, 'execucao'); App.ir(); }
       else if (a === 'editar') {
-        const r = await formulario('Editar serviço', [{ nome: 'descricao', rotulo: 'Descrição', obrig: true }, { nome: 'valorTotal', rotulo: 'Valor total (R$)', tipo: 'number', obrig: true }, { nome: 'dataInicio', rotulo: 'Início', tipo: 'date' }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number' }], s);
+        const r = await formulario('Editar serviço', [{ nome: 'descricao', rotulo: 'Descrição', obrig: true }, { nome: 'valorTotal', rotulo: 'Valor total (R$)', tipo: 'number', obrig: true }, ...(s.orcamentoId ? [] : [campoPrio]), { nome: 'dataInicio', rotulo: 'Início', tipo: 'date' }, { nome: 'garantiaDias', rotulo: 'Garantia (dias)', tipo: 'number' }], s);
         if (r) { Object.assign(s, r); if (s.dataConclusao && s.garantiaDias) s.garantiaAte = Orc.addDias(s.dataConclusao, s.garantiaDias); await DB.salvar('servicos', s); App.ir(); }
       }
       else if (a === 'excluir') {
