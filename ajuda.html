@@ -109,7 +109,7 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 <article class="topico" id="menu"><h3>Menu inferior e navegação</h3>
 <p>A barra no rodapé leva às telas mais usadas:</p>
 <table><tr><th>Botão</th><th>O que abre</th></tr>
-<tr><td>🏠 Início</td><td>Lembretes do dia, pedidos em aberto (por prioridade) e atalhos.</td></tr>
+<tr><td>🏠 Início</td><td>Lembretes do dia, pedidos em aberto (ordenados como você escolher) e atalhos.</td></tr>
 <tr><td>📋 Pedidos</td><td>Todos os orçamentos e pedidos, com filtro por situação.</td></tr>
 <tr><td>🔨 Serviços</td><td>Serviços em andamento, concluídos e cancelados, inclusive os avulsos.</td></tr>
 <tr><td>📅 Agenda</td><td>Calendário e listas de visitas.</td></tr>
@@ -133,6 +133,7 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 <p>Cada aviso tem um link para abrir direto o item.</p></article>
 <article class="topico" id="prioridade"><h3>Pedidos em aberto e prioridade</h3>
 <p>O quadro <b>Pedidos em aberto</b> mostra os pedidos nas situações Orçamento, Enviado, Aprovado e Em execução, ordenados pela <b>prioridade</b>: Urgente, Alta, Normal e Baixa.</p>
+<p>No campo <b>Ordenar por</b> você escolhe outra ordem: <b>Prioridade</b>, <b>Data da próxima visita</b> (a visita agendada mais próxima do pedido; atrasadas primeiro e pedidos sem visita no fim) ou <b>Valor do serviço</b> (do maior para o menor). A escolha fica guardada no aparelho. As telas Pedidos e Serviços têm o mesmo campo, cada uma com a sua escolha.</p>
 <ol><li>Toque na estrela (<span class="bt">☆ Normal</span>) do pedido.</li><li>Escolha a nova prioridade. A lista se reorganiza na hora.</li></ol>
 <p>A prioridade também pode ser trocada dentro do pedido, no campo <b>Prioridade</b>.</p></article>
 </section>
@@ -195,7 +196,7 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 <ol><li><kbd>Excluir pedido</kbd> não apaga: marca o pedido como <b>Cancelado</b>. Ele some da lista e só aparece ao filtrar por “Cancelado”.</li>
 <li>Abrindo um pedido cancelado aparecem <kbd>Restaurar pedido</kbd> (volta à situação anterior) e <kbd>Excluir definitivamente</kbd>.</li></ol>
 <div class="aviso"><b>Atenção</b>“Excluir definitivamente” apaga o pedido e os pagamentos dele e não pode ser desfeito. Um pedido com serviço ativo precisa que o serviço seja cancelado antes.</div></article>
-<article class="topico" id="lista-pedidos"><h3>Lista de pedidos e filtro</h3><p>Cada pedido mostra número, cliente, situação (com cor e mini barra de progresso), prioridade, valor e situação do pagamento. Use o filtro para ver só uma situação. “Todas as situações” não inclui os cancelados.</p></article>
+<article class="topico" id="lista-pedidos"><h3>Lista de pedidos e filtro</h3><p>Cada pedido mostra número, cliente, situação (com cor e mini barra de progresso), prioridade, valor e situação do pagamento. Use o filtro para ver só uma situação. “Todas as situações” não inclui os cancelados. Em <b>Ordenar por</b> escolha prioridade, data da próxima visita ou valor.</p></article>
 </section>
 
 <!-- ============ SERVIÇOS ============ -->
@@ -203,7 +204,8 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 <h2><span class="ic">🔨</span>Serviços</h2><p class="sub">O trabalho em execução: atividades, ordens de serviço, conclusão e garantia.</p>
 <article class="topico" id="servico-de-pedido"><h3>Serviço criado a partir de um pedido</h3><p>Ao aprovar um pedido, o sistema copia os serviços (como <b>atividades</b>), os materiais, o valor, a forma de pagamento e as fotos para um novo serviço com o mesmo número.</p></article>
 <article class="topico" id="servico-avulso"><h3>Novo serviço avulso</h3><span class="caminho">Serviços → Novo serviço avulso</span>
-<p>Para trabalhos que não passaram por orçamento. Informe cliente, descrição, valor total, início e garantia. Depois adicione as atividades.</p></article>
+<p>Para trabalhos que não passaram por orçamento. Informe cliente, descrição, valor total, prioridade, início e garantia. Depois adicione as atividades.</p>
+<p>A lista de serviços pode ser ordenada em <b>Ordenar por</b>: prioridade, data da próxima visita ou valor. O serviço que veio de um pedido usa a prioridade do pedido; o avulso tem a sua, que pode ser mudada em <kbd>Editar</kbd>.</p></article>
 <article class="topico" id="atividades"><h3>Atividades</h3>
 <p>Toque numa atividade para <kbd>Iniciar atividade</kbd>, <kbd>Marcar como concluída</kbd>, reabrir, editar, excluir ou <b>adicionar fotos do local</b>. Atividades terceirizadas aparecem num bloco destacado, com o repasse.</p></article>
 <article class="topico" id="os"><h3>Ordens de serviço (OS)</h3>

@@ -23,6 +23,27 @@ const Orc = (() => {
   const PRIO = { urgente: 'Urgente', alta: 'Alta', normal: 'Normal', baixa: 'Baixa' }, PRIO_ORD = Object.keys(PRIO);
   const prioDe = o => PRIO[o.prioridade] ? o.prioridade : 'normal';
   const etqPrio = (o, btn) => { const p = prioDe(o); return btn ? `<button type="button" class="prio p-${p}" data-prio="${o.id}" aria-label="Prioridade ${PRIO[p]}: tocar para mudar">${p === 'normal' ? '☆' : '★'} ${PRIO[p]}</button>` : p === 'normal' ? '' : `<span class="prio p-${p}">★ ${PRIO[p]}</span>`; };
+  // ---------- ordenação das listas (Início, Pedidos e Serviços): cada tela guarda a sua escolha no aparelho
+  const ORDENS = { prio: 'Prioridade', visita: 'Data da próxima visita', valor: 'Valor do serviço' };
+  const ordemDe = tela => { try { const v = localStorage.getItem('ordem-' + tela); return ORDENS[v] ? v : 'prio'; } catch (_) { return 'prio'; } };
+  const seletorOrdem = tela => { const a = ordemDe(tela);
+    return `<label class="ordem"><span>Ordenar por</span><select data-ordem="${tela}" aria-label="Ordenar por">${Object.entries(ORDENS).map(([k, v]) => `<option value="${k}"${k === a ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`; };
+  // próxima visita agendada ("aaaa-mm-dd hh:mm") ligada ao pedido ou ao serviço; as atrasadas vêm primeiro; '' = nenhuma
+  const proxVisita = (vs, orcId, srvId) => vs.filter(v => v.status === 'agendada' && ((orcId && +v.orcamentoId === +orcId) || (srvId && +v.servicoId === +srvId)))
+    .map(v => v.data + ' ' + (v.hora || '')).sort()[0] || '';
+  const txtVisita = vis => vis ? ` · próxima visita ${data(vis.slice(0, 10))}` : '';
+  // l: itens { prio, visita, valor, ... }; "resto" desempata. Sem visita vai para o fim; valor do maior para o menor.
+  const ordenar = (l, tela, resto = () => 0) => {
+    const pr = x => PRIO_ORD.indexOf(x.prio), m = ordemDe(tela);
+    const cmp = m === 'visita' ? (a, b) => (!a.visita - !b.visita) || a.visita.localeCompare(b.visita) || pr(a) - pr(b)
+      : m === 'valor' ? (a, b) => (+b.valor || 0) - (+a.valor || 0) || pr(a) - pr(b) : (a, b) => pr(a) - pr(b);
+    return l.sort((a, b) => cmp(a, b) || resto(a, b));
+  };
+  if (typeof document !== 'undefined') document.addEventListener('change', async e => {
+    const s = e.target.closest?.('[data-ordem]'); if (!s) return;
+    try { localStorage.setItem('ordem-' + s.dataset.ordem, s.value); } catch (_) {}
+    const y = scrollY; await App.ir(); scrollTo(0, y); // mantém a posição da tela
+  });
   const miniProg = status => { const i = FLUXO.indexOf(status); return `<span class="mprog" aria-hidden="true">${FLUXO.map((k, j) => `<i class="s-${k}${i >= 0 && j <= i ? ' on' : ''}"></i>`).join('')}</span>`; };
   const STT = { na: 'Não se aplica', pendente: 'Ainda não enviado ao terceirizado', enviado: 'Enviado ao terceirizado', aprovado: 'Aprovado pelo terceirizado', recusado: 'Recusado pelo terceirizado' };
   const FORN = { marceneiro: 'Marceneiro (eu compro)', cliente: 'Cliente (ele compra)', na: 'Não se aplica' };
@@ -150,14 +171,15 @@ const Orc = (() => {
   let filtro = '';
   async function lista(el) {
     await expirar();
-    const [os, cs, ats, mats, rcs] = await Promise.all(['orcamentos', 'clientes', 'orcamentoAtividades', 'orcamentoMateriais', 'recebimentos'].map(s => DB.todos(s)));
+    const [os, cs, ats, mats, rcs, vs] = await Promise.all(['orcamentos', 'clientes', 'orcamentoAtividades', 'orcamentoMateriais', 'recebimentos', 'visitas'].map(s => DB.todos(s)));
     const nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
-    const l = os.filter(o => filtro ? o.status === filtro : o.status !== 'cancelado').sort((a, b) => b.numero.localeCompare(a.numero));
+    const l = ordenar(os.filter(o => filtro ? o.status === filtro : o.status !== 'cancelado').map(o => { const c = calcular(o, ats.filter(a => a.orcamentoId === o.id), mats.filter(m => m.orcamentoId === o.id));
+      return { o, c, prio: prioDe(o), visita: proxVisita(vs, o.id, o.servicoId), valor: c.total }; }), 'pedidos', (a, b) => b.o.numero.localeCompare(a.o.numero));
     el.innerHTML = `<a class="btn" href="#/orcamento">Novo pedido</a>
-      <select id="fil" style="margin-top:12px"><option value="">Todas as situações (menos canceladas)</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-      <div class="card" style="margin-top:12px">${l.map(o => { const c = calcular(o, ats.filter(a => a.orcamentoId === o.id), mats.filter(m => m.orcamentoId === o.id));
+      <div class="filtros"><select id="fil" aria-label="Situação"><option value="">Todas as situações (menos canceladas)</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${filtro === k ? 'selected' : ''}>${v}</option>`).join('')}</select>${seletorOrdem('pedidos')}</div>
+      <div class="card" style="margin-top:12px">${l.map(({ o, c, visita }) => {
         const pg = etqPag(pagoDe(rcs.filter(r => r.status === 'recebido' && (r.orcamentoId === o.id || (o.servicoId && r.servicoId === o.servicoId)))), c.total);
-        return `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}${o.validade && (o.status === 'enviado' || o.status === 'rascunho') ? ' · até ' + data(o.validade) : ''}</small><span class="etq st">${STATUS[o.status]}</span> ${etqPrio(o)}${miniProg(o.status)}</span><span style="text-align:right"><b>${moeda(c.total)}</b><br><span class="etq ${pg[0]}">${pg[1]}</span></span></a>`; }).join('')
+        return `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}${o.validade && (o.status === 'enviado' || o.status === 'rascunho') ? ' · até ' + data(o.validade) : ''}${txtVisita(visita)}</small><span class="etq st">${STATUS[o.status]}</span> ${etqPrio(o)}${miniProg(o.status)}</span><span style="text-align:right"><b>${moeda(c.total)}</b><br><span class="etq ${pg[0]}">${pg[1]}</span></span></a>`; }).join('')
         || `<div class="vazio">${os.length ? 'Nenhum pedido nesta situação.' : 'Nenhum pedido ainda. Toque em “Novo pedido”.'}</div>`}</div>`;
     el.querySelector('#fil').onchange = e => { filtro = e.target.value; lista(el); };
   }
@@ -414,10 +436,12 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
   // Tela inicial: pedidos em aberto com as cores da situação
   App.blocosInicio?.push(async () => {
     await expirar();
-    const [os, cs] = await Promise.all([DB.todos('orcamentos'), DB.todos('clientes')]), nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
-    const l = os.filter(o => ['rascunho', 'enviado', 'aprovado', 'execucao'].includes(o.status))
-      .sort((a, b) => PRIO_ORD.indexOf(prioDe(a)) - PRIO_ORD.indexOf(prioDe(b)) || FLUXO.indexOf(b.status) - FLUXO.indexOf(a.status) || a.numero.localeCompare(b.numero));
-    return `<div class="card"><h2>Pedidos em aberto</h2><p class="dica" style="margin-top:-6px">Ordenados pela prioridade. Toque na estrela para mudar.</p>${l.slice(0, 8).map(o => `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}</small><span class="etq st">${ETAPA[o.status]}</span> ${etqPrio(o, true)}${miniProg(o.status)}</span><span>›</span></a>`).join('') || '<p class="dica">Nenhum pedido em aberto.</p>'}
+    const [os, cs, ats, mats, vs] = await Promise.all(['orcamentos', 'clientes', 'orcamentoAtividades', 'orcamentoMateriais', 'visitas'].map(s => DB.todos(s))), nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
+    const porValor = ordemDe('inicio') === 'valor';
+    const l = ordenar(os.filter(o => ['rascunho', 'enviado', 'aprovado', 'execucao'].includes(o.status)).map(o => ({ o, prio: prioDe(o), visita: proxVisita(vs, o.id, o.servicoId),
+      valor: calcular(o, ats.filter(a => a.orcamentoId === o.id), mats.filter(m => m.orcamentoId === o.id)).total })),
+      'inicio', (a, b) => FLUXO.indexOf(b.o.status) - FLUXO.indexOf(a.o.status) || a.o.numero.localeCompare(b.o.numero));
+    return `<div class="card"><h2>Pedidos em aberto</h2>${seletorOrdem('inicio')}<p class="dica">Toque na estrela para mudar a prioridade.</p>${l.slice(0, 8).map(({ o, visita, valor }) => `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span>${o.numero} · ${esc(nome[o.clienteId] || '?')}<small>${esc(o.descricao || '')}${porValor ? ' · ' + moeda(valor) : ''}${txtVisita(visita)}</small><span class="etq st">${ETAPA[o.status]}</span> ${etqPrio(o, true)}${miniProg(o.status)}</span><span>›</span></a>`).join('') || '<p class="dica">Nenhum pedido em aberto.</p>'}
 ${l.length > 8 ? `<a class="btn mini sec" href="#/orcamentos">Ver todos (${l.length})</a>` : ''}<div class="legenda">${FLUXO.map(k => `<span class="etq st s-${k}">${ETAPA[k]}</span>`).join('')}</div></div>`;
   });
 
@@ -441,5 +465,5 @@ ${l.length > 8 ? `<a class="btn mini sec" href="#/orcamentos">Ver todos (${l.len
   App.rota('orcamento', { titulo: 'Pedido', nav: 'orcamentos', render: editor });
   App.rota('orcamento-doc', { titulo: 'Orçamento para o cliente', nav: 'orcamentos', render: doc });
   App.rota('modelos', { titulo: 'Pedidos recorrentes', render: modelos });
-  return { PRIO, prioDe, progresso, miniProg, FLUXO, pagTexto, parcelas, FORMAS_PAG, formAtividade, calcular, carregar, STATUS, STT, FORN, criar, addDias, addPeriodo };
+  return { PRIO, prioDe, ordenar, seletorOrdem, proxVisita, txtVisita, etqPrio, progresso, miniProg, FLUXO, pagTexto, parcelas, FORMAS_PAG, formAtividade, calcular, carregar, STATUS, STT, FORN, criar, addDias, addPeriodo };
 })();
