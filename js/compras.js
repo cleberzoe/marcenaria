@@ -13,7 +13,8 @@ const Comp = (() => {
   // total de uma cotação: soma(qtd × preço do item) + frete
   const totalCot = (c, q) => arred(soma(c.itens.map((it, i) => (+it.qtd || 0) * (+q.precos[i] || 0))) + (+q.frete || 0));
   const completa = (c, q) => c.itens.every((_, i) => q.precos[i] != null && q.precos[i] !== '');
-  const valorCompra = c => c.cotacoes[c.escolhida] ? totalCot(c, c.cotacoes[c.escolhida]) : arred(soma(c.itens.map(it => (+it.qtd || 0) * (+it.preco || 0))));
+  // depois de comprada vale o que foi pago (pode ter desconto); antes, o total da cotação escolhida ou os preços de referência
+  const valorCompra = c => (c.status === 'comprada' || c.status === 'recebida') && c.valorPago != null ? c.valorPago : c.cotacoes[c.escolhida] ? totalCot(c, c.cotacoes[c.escolhida]) : arred(soma(c.itens.map(it => (+it.qtd || 0) * (+it.preco || 0))));
 
   // ---------- fornecedores (cadastro)
   const fornecedores = Cad.crud({
@@ -63,7 +64,7 @@ const Comp = (() => {
       const sid = +param('servico') || null, s = sm[sid];
       c = { data: hoje(), status: 'cotacao', servicoId: s ? s.id : null, itens: (s?.materiais || []).map(m => ({ item: m.item, unidade: m.unidade, qtd: m.qtd, preco: m.preco || null })), cotacoes: [], escolhida: null, fornecedorId: null, obs: '' };
     }
-    const gravar = async () => { c.id = await DB.salvar('compras', c); if (!param('id')) try { history.replaceState(null, '', '#/compra?id=' + c.id); } catch (_) {} };
+    const gravar = async () => { c.id = await DB.salvar('compras', c); if (!param('id')) try { history.replaceState(history.state, '', '#/compra?id=' + c.id); } catch (_) {} };
     const editavel = () => c.status === 'cotacao';
     const opSrv = ss.filter(s => s.status === 'andamento' || s.id === c.servicoId).sort((a, b) => b.id - a.id).map(s => [s.id, `${Srv.rotulo(s)} · ${cm[s.clienteId]?.nome || ''}${s.descricao ? ' · ' + s.descricao : ''}`]);
 

@@ -195,7 +195,7 @@ const Orc = (() => {
     if (!st.o) return el.innerHTML = '<div class="alerta">Pedido não encontrado.</div>';
     const exMap = Object.fromEntries(exs.map(e => [e.id, e])), tNome = Object.fromEntries(tipos.map(t => [t.id, t.nome]));
     const opt = (ops, at) => ops.map(([v, t]) => `<option value="${esc(v)}" ${String(at ?? '') === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
-    const sel = (k, ops) => `<select data-k="${k}">${opt(ops, st.o[k])}</select>`;
+    const sel = (k, ops, rot) => `<select data-k="${k}"${rot ? ` aria-label="${rot}"` : ''}>${opt(ops, st.o[k])}</select>`;
     const inp = (k, r, t = 'text') => `<label class="campo"><span>${r}</span><input data-k="${k}" type="${t}" ${t === 'number' ? 'step="any" inputmode="decimal"' : ''} value="${esc(st.o[k] ?? '')}"></label>`;
     const ta = (k, r) => `<label class="campo"><span>${r}</span><textarea data-k="${k}" rows="3">${esc(st.o[k] ?? '')}</textarea></label>`;
     const linhaT = (r, v, b) => `<div class="linha"><span>${r}</span>${b ? `<b>${v}</b>` : `<span>${v}</span>`}</div>`;
@@ -216,7 +216,7 @@ const Orc = (() => {
       if (v === 'receber') await salvarRec(r, 'Registrar recebimento', true); else if (v === 'editar') await salvarRec(r, 'Editar pagamento');
       else if (v === 'excluir' && await confirmar('Excluir este pagamento?', 'Excluir', true)) { await DB.excluir('recebimentos', r.id); await recarregar(); pinta(); }
     };
-    const gravar = async () => { if (await salvar(st) && !idDe()) try { history.replaceState(null, '', '#/orcamento?id=' + st.o.id); } catch (_) {} };
+    const gravar = async () => { if (await salvar(st) && !idDe()) try { history.replaceState(history.state, '', '#/orcamento?id=' + st.o.id); } catch (_) {} };
     const mudou = async () => { pinta(); await gravar(); if (!st.recs.length && st.o.id) { await recarregar(); pinta(); } };
     const parcHtml = c => {
       const o = st.o; if (o.pagForma !== 'credito') return '';
@@ -252,9 +252,9 @@ ${visHtml}
   ${st.ats.length ? '<p class="dica">Toque num serviço para ver ou adicionar fotos do local.</p>' : ''}<button class="btn sec" data-a="addAt">+ Adicionar serviço</button><a class="btn mini sec" style="margin-top:10px" href="#/terceirizados">Cadastro de terceirizados</a></div>
 <div class="card"><h2>Materiais</h2>
   <label class="campo"><span>Materiais fornecidos por</span>${sel('fornecedor', Object.entries(FORN))}</label>
-  ${st.mats.map((m, i) => `<div class="linha" data-mat="${i}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(m.item)}<small>${m.qtd} ${esc(m.unidade)} × ${moeda(m.preco)}${m.precoCotado != null ? ' · cotado ' + moeda(m.precoCotado) : ''}</small>${Cad.miniFotos(m.fotos)}</span><span style="text-align:right"><b>${moeda(m.qtd * m.preco)}</b><br><button class="btn mini sec" data-a="pq" data-i="${i}">Pesquisar preço</button></span></div>`).join('') || '<p class="dica">Nenhum material adicionado.</p>'}
+  ${st.mats.map((m, i) => `<div class="linha"><span data-mat="${i}" role="button" tabindex="0" style="cursor:pointer;flex:1">${esc(m.item)}<small>${m.qtd} ${esc(m.unidade)} × ${moeda(m.preco)}${m.precoCotado != null ? ' · cotado ' + moeda(m.precoCotado) : ''}</small>${Cad.miniFotos(m.fotos)}</span><span style="text-align:right"><b>${moeda(m.qtd * m.preco)}</b><br><button class="btn mini sec" data-a="pq" data-i="${i}">Pesquisar preço</button></span></div>`).join('') || '<p class="dica">Nenhum material adicionado.</p>'}
   ${st.mats.length ? '<p class="dica">Toque num material para adicionar fotos (aparecem no orçamento do cliente).</p>' : ''}<div class="acoes"><button class="btn sec" data-a="addMat">+ Item</button><button class="btn sec" data-a="addCat">+ Do catálogo</button></div></div>
-<div class="card"><h2>Desconto ou acréscimo</h2><div class="acoes">${sel('ajusteSinal', [[-1, 'Desconto'], [1, 'Acréscimo']])}${sel('ajusteModo', [['valor', 'em R$'], ['pct', 'em %']])}</div>${inp('ajusteValor', 'Valor', 'number')}</div>
+<div class="card"><h2>Desconto ou acréscimo</h2><div class="acoes">${sel('ajusteSinal', [[-1, 'Desconto'], [1, 'Acréscimo']], 'Desconto ou acréscimo')}${sel('ajusteModo', [['valor', 'em R$'], ['pct', 'em %']], 'Em reais ou em percentual')}</div>${inp('ajusteValor', 'Valor', 'number')}</div>
 <div class="card" id="tot">${totHtml(c)}</div>
 <div class="card"><h2>Pagamentos do pedido <span class="etq ${pgc}">${pgt}</span></h2>
   ${o.id ? `${linhaT('Total do pedido', moeda(c.total))}${linhaT('Já recebido', moeda(pago))}${prevd ? linhaT('Previsto (a receber)', moeda(prevd)) : ''}${linhaT('Saldo a receber', moeda(Math.max(0, c.total - pago)), 1)}
@@ -319,7 +319,8 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
       if (k === 'clienteId') await recarregar();
       if (k === 'fornecedor' || k === 'clienteId' || k === 'pagForma' || k === 'status') pinta(); else pintaTot();
       await gravar();
-      if (k === 'status' && t.value === 'aprovado' && !st.o.servicoId && st.o.id && await confirmar('Criar o serviço a partir deste pedido aprovado?', 'Criar serviço')) {
+      if (k === 'status' && ['aprovado', 'execucao', 'concluido'].includes(t.value) && !st.o.servicoId && st.o.id && await confirmar(t.value === 'aprovado' ? 'Criar o serviço a partir deste pedido aprovado?'
+        : `Este pedido ainda não tem serviço. Criar o serviço agora?${t.value === 'concluido' ? ' Depois toque em “Concluir serviço” para registrar a data e a garantia.' : ''}`, 'Criar serviço')) {
         const sid = await Srv.criarDeOrcamento(st); await gravar(); location.hash = '#/servico?id=' + sid;
       }
     };

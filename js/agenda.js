@@ -79,7 +79,6 @@ const Agenda = (() => {
       if (t.closest('[data-n]')) { if (await nova(vis === 'cal' ? { data: calDia } : {})) tela(el); return; }
       if (vid && await abrir(+vid.dataset.vid)) tela(el);
     };
-    el.onkeydown = e => { if (e.key === 'Enter' && e.target.dataset?.vid) e.target.click(); };
   }
 
   App.provedoresLembrete.push(async () => {

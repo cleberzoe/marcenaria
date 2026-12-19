@@ -101,6 +101,9 @@ const App = (() => {
   // miniaturas; com "rem" cada foto ganha um botão de remover (data-fdel=índice). Tocar na foto abre em tela cheia (data-fver).
   const galeria = (fotos, rem) => (fotos || []).length ? `<div class="fotos">${fotos.map((f, i) => `<span class="foto"><img src="${f}" alt="Foto ${i + 1}" data-fver="${i}" loading="lazy">${rem ? `<button value="fdel:${i}" aria-label="Remover foto ${i + 1}">×</button>` : ''}</span>`).join('')}</div>` : '';
   function verFoto(src) { return dialogo(`<form method="dialog"><img src="${src}" alt="" style="width:100%;border-radius:8px"><button class="btn sec" value="">Fechar</button></form>`); }
+  // linhas tocáveis (div/span com role="button") respondem a Enter e Espaço como um botão de verdade
+  document.addEventListener('keydown', e => { const t = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && t.getAttribute?.('role') === 'button' && !/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) { e.preventDefault(); t.click(); } });
   document.addEventListener('click', e => { const im = e.target.closest('img[data-fver]'); if (im && !im.closest('#dlg')) verFoto(im.src); });
 
   // ---- período (financeiro e relatórios): por mês (padrão = mês atual), por ano ou entre duas datas
@@ -113,8 +116,8 @@ const App = (() => {
     return { ini: p.mes + '-01', fim: `${p.mes}-${String(ultimo(a, m)).padStart(2, '0')}`, rotulo: new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) };
   }
   const seletorPeriodo = p => `<div class="card periodo no-print"><div class="chips">${[['mes', 'Mês'], ['ano', 'Ano'], ['datas', 'Entre datas']].map(([k, t]) => `<button type="button" class="chip ${p.modo === k ? 'on' : ''}" data-pmodo="${k}">${t}</button>`).join('')}</div>
-<div class="pctl">${p.modo === 'mes' ? `<button type="button" data-pnav="-1" aria-label="Anterior">‹</button><input type="month" data-pk="mes" value="${p.mes}"><button type="button" data-pnav="1" aria-label="Próximo">›</button>`
-    : p.modo === 'ano' ? `<button type="button" data-pnav="-1" aria-label="Anterior">‹</button><input type="number" inputmode="numeric" data-pk="ano" value="${p.ano}" min="2000" max="2100"><button type="button" data-pnav="1" aria-label="Próximo">›</button>`
+<div class="pctl">${p.modo === 'mes' ? `<button type="button" data-pnav="-1" aria-label="Mês anterior">‹</button><input type="month" data-pk="mes" value="${p.mes}" aria-label="Mês"><button type="button" data-pnav="1" aria-label="Próximo mês">›</button>`
+    : p.modo === 'ano' ? `<button type="button" data-pnav="-1" aria-label="Ano anterior">‹</button><input type="number" inputmode="numeric" data-pk="ano" value="${p.ano}" min="2000" max="2100" aria-label="Ano"><button type="button" data-pnav="1" aria-label="Próximo ano">›</button>`
     : `<label class="campo"><span>De</span><input type="date" data-pk="ini" value="${p.ini}"></label><label class="campo"><span>Até</span><input type="date" data-pk="fim" value="${p.fim}"></label>`}</div>
 ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" class="btn mini sec" data-phoje>Voltar ao mês atual</button>' : ''}</div>`;
   // liga os controles do seletor dentro de "el"; chama aoMudar() quando o período muda
@@ -145,15 +148,19 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
 
   // botão voltar no topo: aparece em toda tela que não é uma das abas do menu inferior
   const ABAS = ['inicio', 'orcamentos', 'servicos', 'agenda', 'financeiro', 'mais'];
-  let navegadas = 0, paiAtual = 'mais';
+  // profundidade de cada tela no histórico do app, guardada em history.state.p (1 = primeira tela aberta).
+  // O Voltar só usa history.back() quando há uma tela do app antes desta; senão sairia do sistema.
+  // Ao trocar o endereço com replaceState, passe history.state para não perder a profundidade.
+  let prof = 0, paiAtual = 'mais';
   function voltar() {
-    if (navegadas > 1) history.back();
-    else location.hash = '#/' + paiAtual; // abriu direto nesta tela: vai para a tela de origem
+    if (prof > 1) history.back();
+    else location.hash = '#/' + paiAtual; // abriu direto nesta tela (ou já voltou até a primeira): vai para a tela de origem
   }
   async function ir() {
     const c = location.hash.replace(/^#\//, '').split('?')[0] || 'inicio';
     const r = rotas[c] || rotas.inicio, ativa = r.nav || (rotas[c] ? c : 'inicio');
-    navegadas++;
+    const p = history.state?.p;
+    if (typeof p === 'number') prof = p; else { prof++; try { history.replaceState({ ...(history.state || {}), p: prof }, ''); } catch (_) {} }
     $('#titulo').textContent = r.titulo;
     const aba = ABAS.includes(c) || !rotas[c];
     $('#voltar').hidden = aba; paiAtual = r.voltar || (r.nav && r.nav !== 'mais' ? r.nav : 'mais');
