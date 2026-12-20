@@ -53,14 +53,28 @@ const DB = (() => {
   }));
   const fim = t => new Promise((ok, erro) => { t.oncomplete = ok; t.onerror = t.onabort = () => erro(t.error); });
 
+  // Tipos de serviço que entraram depois da primeira versão: incluídos uma única vez em bancos já existentes
+  // (se o usuário excluir depois, não voltam).
+  const TIPOS_NOVOS = ['Medição'];
+  async function incluirTiposNovos() {
+    const feitos = (await obter('configuracoes', 'tiposIncluidos'))?.valor || [];
+    const faltam = TIPOS_NOVOS.filter(n => !feitos.includes(n));
+    if (!faltam.length) return;
+    const existentes = (await req('tiposServico', 'readonly', os => os.getAll())).map(t => (t.nome || '').trim().toLowerCase());
+    const db = await abrir(), t = db.transaction(['configuracoes', 'tiposServico'], 'readwrite');
+    faltam.filter(n => !existentes.includes(n.toLowerCase())).forEach(nome => t.objectStore('tiposServico').put({ nome }));
+    t.objectStore('configuracoes').put({ chave: 'tiposIncluidos', valor: [...feitos, ...faltam] });
+    await fim(t);
+  }
   async function semear() {
-    if (await obter('configuracoes', 'iniciado')) return;
+    if (await obter('configuracoes', 'iniciado')) return incluirTiposNovos();
     const db = await abrir();
     const t = db.transaction(['configuracoes', 'executores', 'tiposServico', 'sitesPesquisa'], 'readwrite');
     for (const [k, v] of Object.entries(PADROES)) t.objectStore('configuracoes').put({ chave: k, valor: v });
     t.objectStore('configuracoes').put({ chave: 'iniciado', valor: true });
     t.objectStore('executores').put({ id: 1, nome: 'Eu (dono)', tipo: 'dono', ativo: true, fixo: true });
-    ['Fabricação', 'Montagem', 'Manutenção'].forEach(nome => t.objectStore('tiposServico').put({ nome }));
+    ['Medição', 'Fabricação', 'Montagem', 'Manutenção'].forEach(nome => t.objectStore('tiposServico').put({ nome }));
+    t.objectStore('configuracoes').put({ chave: 'tiposIncluidos', valor: TIPOS_NOVOS });
     SITES.forEach(([nome, url]) => t.objectStore('sitesPesquisa').put({ nome, url, ativo: true }));
     await fim(t);
   }
