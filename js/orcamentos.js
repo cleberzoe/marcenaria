@@ -201,11 +201,12 @@ const Orc = (() => {
     const sel = (k, ops, rot) => `<select data-k="${k}"${rot ? ` aria-label="${rot}"` : ''}>${opt(ops, st.o[k])}</select>`;
     const inp = (k, r, t = 'text') => `<label class="campo"><span>${r}</span><input data-k="${k}" type="${t}" ${t === 'number' ? 'step="any" inputmode="decimal"' : ''} value="${esc(st.o[k] ?? '')}"></label>`;
     const ta = (k, r) => `<label class="campo"><span>${r}</span><textarea data-k="${k}" rows="3">${esc(st.o[k] ?? '')}</textarea></label>`;
-    const linhaT = (r, v, b) => `<div class="linha"><span>${r}</span>${b ? `<b>${v}</b>` : `<span>${v}</span>`}</div>`;
-    const totHtml = c => linhaT('Serviços', moeda(c.mo)) +
-      (st.o.fornecedor === 'marceneiro' ? linhaT('Materiais', moeda(c.mat)) : linhaT('Materiais', 'não somados (' + FORN[st.o.fornecedor].toLowerCase() + ')')) +
-      (c.aj ? linhaT(c.aj < 0 ? 'Desconto' : 'Acréscimo', moeda(c.aj)) : '') + linhaT('TOTAL', moeda(c.total), 1) +
-      (c.repTerc ? linhaT('Repasse aos terceirizados', moeda(c.repTerc)) : '') + (c.repAux ? linhaT('Valor combinado com auxiliares', moeda(c.repAux)) : '') + (c.repTotal ? linhaT('Fica com você', moeda(c.total - c.repTotal), 1) : '');
+    const linhaT = (r, v, b, cls = '') => `<div class="linha${cls}"><span>${r}</span>${b ? `<b>${v}</b>` : `<span>${v}</span>`}</div>`;
+    // Resumo de valores: o que o cliente paga em cima; repasses e o que fica com você num bloco separado (não vai ao cliente)
+    const totHtml = c => `<h2 class="sec-t">Resumo de valores</h2>` + linhaT('Serviços', moeda(c.mo)) +
+      (st.o.fornecedor === 'marceneiro' ? linhaT('Materiais', moeda(c.mat)) : linhaT('Materiais', 'não somados')) +
+      (c.aj ? linhaT(c.aj < 0 ? 'Desconto' : 'Acréscimo', moeda(c.aj)) : '') + linhaT('Total do pedido', moeda(c.total), 1, ' tot-final') +
+      (c.repTotal ? `<div class="interno"><p class="interno-t">Só para você · não aparece no orçamento</p>${c.repTerc ? linhaT('Repasse aos terceirizados', moeda(c.repTerc)) : ''}${c.repAux ? linhaT('Combinado com auxiliares', moeda(c.repAux)) : ''}${linhaT('Fica com você', moeda(c.total - c.repTotal), 1)}</div>` : '');
     const recarregar = async () => { st.recs = st.o.id ? await recsDoPedido(st.o) : []; st.vis = st.o.clienteId ? (await DB.todos('visitas')).filter(v => v.clienteId === st.o.clienteId) : []; };
     const salvarRec = async (base, titulo, fixo) => {
       const c0 = calcular(st.o, st.ats, st.mats, exMap), o = await Fin.formPagamento(base, { titulo, fixoRecebido: fixo, valor: Math.max(0, c0.total - pagoDe(st.recs)) || '', padroes: Fin.padroesPag(st.o) });
@@ -224,53 +225,121 @@ const Orc = (() => {
     const parcHtml = c => {
       const o = st.o; if (o.pagForma !== 'credito') return '';
       const tc = totalCartao(o, c.total), ac = tc - c.total, ps = parcelas(tc, o.pagParcelas), n = ps.length;
-      return linhaT('Total do orçamento', moeda(c.total)) + linhaT('Total no cartão', moeda(tc), 1) +
-        (ac > 0.004 ? linhaT('Acréscimo do cartão', `${moeda(ac)} (${(c.total ? ac / c.total * 100 : 0).toFixed(2).replace('.', ',')}%)`) : '') +
-        (ac < -0.004 ? '<p class="alerta">O total no cartão está menor que o total do orçamento.</p>' : '') +
-        `<h3 style="margin:10px 0 4px">${n}x no cartão de crédito</h3>` + ps.map((v, i) => linhaT(`Parcela ${i + 1}/${n}`, moeda(v))).join('');
+      return `<div class="parc-res"><span>${n}x de <b>${moeda(ps[0])}</b>${ps[n - 1] !== ps[0] ? ` <small>(última de ${moeda(ps[n - 1])})</small>` : ''}</span><span class="mudo">Total no cartão ${moeda(tc)}</span></div>` +
+        (ac > 0.004 ? `<p class="dica">Acréscimo do cartão: ${moeda(ac)} (${(c.total ? ac / c.total * 100 : 0).toFixed(2).replace('.', ',')}%) sobre o total do pedido.</p>` : '') +
+        (ac < -0.004 ? '<p class="alerta">O total no cartão está menor que o total do pedido.</p>' : '') +
+        (n > 1 ? `<details class="parc-lista"><summary>Ver as ${n} parcelas</summary>${ps.map((v, i) => linhaT(`Parcela ${i + 1}/${n}`, moeda(v))).join('')}</details>` : '');
     };
-    const pintaTot = () => { const c = calcular(st.o, st.ats, st.mats, exMap); el.querySelector('#tot').innerHTML = totHtml(c); const p = el.querySelector('#parc'); if (p) p.innerHTML = parcHtml(c); };
+    // valores que mudam enquanto a pessoa digita (sem redesenhar a tela inteira)
+    const pintaTot = () => {
+      const c = calcular(st.o, st.ats, st.mats, exMap), pago = pagoDe(st.recs || []), pct = c.total > 0 ? Math.min(100, pago / c.total * 100) : 0;
+      el.querySelector('#tot').innerHTML = totHtml(c); const p = el.querySelector('#parc'); if (p) p.innerHTML = parcHtml(c);
+      const v = { total: moeda(c.total), saldo: moeda(Math.max(0, c.total - pago)), aj: c.aj ? `${c.aj < 0 ? 'Desconto' : 'Acréscimo'} de ${moeda(Math.abs(c.aj))} no total` : 'Sem desconto nem acréscimo', desc: st.o.descricao || 'Sem descrição' };
+      el.querySelectorAll('[data-v]').forEach(x => { if (v[x.dataset.v] != null) x.textContent = v[x.dataset.v]; });
+      el.querySelectorAll('.barra-pag i').forEach(x => x.style.width = pct + '%');
+    };
+    // cabeçalho de cada seção: título, um resumo curto à direita e, se houver, uma ação
+    const cabSec = (titulo, meta = '', acao = '') => `<div class="sec-h"><h2 class="sec-t">${titulo}</h2>${meta ? `<span class="sec-m">${meta}</span>` : ''}${acao}</div>`;
+    // escolha curta (2 ou 3 opções) como botões lado a lado
+    const seg = (k, ops, rot) => `<div class="seg" role="radiogroup" aria-label="${rot}">${ops.map(([v, t]) => `<label><input type="radio" name="seg-${k}" data-k="${k}" value="${esc(v)}"${String(st.o[k] ?? '') === String(v) ? ' checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
+    const SECOES = [['dados', 'Dados'], ['visitas', 'Visitas'], ['servicos', 'Serviços'], ['materiais', 'Materiais'], ['ajuste', 'Desconto'], ['pagamento', 'Pagamento'], ['condicoes', 'Condições']];
+    let espiao = null; // destaca na barra de seções a seção que está na tela
+    const LUPA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
 
     function pinta() {
       const y = scrollY, c = calcular(st.o, st.ats, st.mats, exMap), o = st.o;
       const pago = pagoDe(st.recs || []), prevd = soma((st.recs || []).filter(r => r.status === 'previsto').map(r => +r.valor || 0)), [pgc, pgt] = etqPag(pago, c.total);
-      const hh = hoje(), cmv = Object.fromEntries(clientes.map(x => [x.id, x])), vv = st.vis || [], vAg = vv.filter(v => v.status === 'agendada').sort(Agenda.asc), vRe = vv.filter(v => v.status === 'realizada').sort(Agenda.desc), vCa = vv.filter(v => v.status === 'cancelada').sort(Agenda.desc);
-      const bloco = (t, l) => l.length ? `<h3 style="margin:10px 0 6px">${t}</h3>` + l.map(v => Agenda.linha(v, cmv, hh, true)).join('') : '';
-      const visHtml = `<div class="card"><h2>Visitas do cliente</h2>${o.clienteId ? `<button class="btn" data-a="visita">+ Agendar visita</button>${bloco('Agendadas', vAg)}${bloco('Histórico: realizadas', vRe)}${bloco('Canceladas', vCa)}${vv.length ? '' : '<p class="dica">Nenhuma visita deste cliente ainda.</p>'}<a class="btn mini sec" style="margin-top:10px" href="#/agenda">Abrir a Agenda</a>` : '<p class="dica">Escolha o cliente para agendar visitas.</p>'}</div>`;
-      const lin = (a, i) => { const t = exMap[a.executorId]?.tipo === 'terceiro'; return `<div class="linha" data-at="${i}" role="button" tabindex="0" style="cursor:pointer"><span>${t ? '<span class="tag">TERCEIRIZADO</span>' : ''}${esc(a.descricao)}<small>${esc(tNome[a.tipoServicoId] || '')} · ${t ? 'Terceirizado: ' : ''}${esc(exMap[a.executorId]?.nome || '?')}${t ? ` · repasse ${moeda(c.rep[i])} · ${STT[a.statusTerceiro]}` : (c.rep[i] ? ` · combinado ${moeda(c.rep[i])}` : '')}</small>${Cad.miniFotos(a.fotos)}</span><b>${moeda(a.valor)}</b></div>`; };
+      const hh = hoje(), cmv = Object.fromEntries(clientes.map(x => [x.id, x])), vv = st.vis || [], vAg = vv.filter(v => v.status === 'agendada').sort(Agenda.asc), vHist = vv.filter(v => v.status !== 'agendada').sort(Agenda.desc);
+      const pct = c.total > 0 ? Math.min(100, pago / c.total * 100) : 0;
+      // ---- Visitas: as agendadas à vista; realizadas e canceladas guardadas no histórico
+      const visHtml = o.clienteId ? (vAg.map(v => Agenda.linha(v, cmv, hh, true)).join('') || '<p class="vazio-s">Nenhuma visita agendada.</p>') +
+        (vHist.length ? `<details class="hist"><summary>Histórico (${vHist.length})</summary>${vHist.map(v => Agenda.linha(v, cmv, hh, true)).join('')}</details>` : '') +
+        '<div class="sec-pe"><a class="lnk" href="#/agenda">Abrir a Agenda</a></div>' : '<p class="vazio-s">Escolha o cliente para agendar visitas.</p>';
+      // ---- Serviços: próprios/auxiliares e, separados, os terceirizados
+      const lin = (a, i) => { const t = exMap[a.executorId]?.tipo === 'terceiro'; return `<div class="linha item" data-at="${i}" role="button" tabindex="0"><span>${esc(a.descricao)}<small>${esc(tNome[a.tipoServicoId] || '')} · ${esc(exMap[a.executorId]?.nome || '?')}${t ? ` · repasse ${moeda(c.rep[i])} · ${STT[a.statusTerceiro]}` : (c.rep[i] ? ` · combinado ${moeda(c.rep[i])}` : '')}</small>${Cad.miniFotos(a.fotos)}</span><b>${moeda(a.valor)}</b></div>`; };
       const idx = st.ats.map((a, i) => [a, i]), pr = idx.filter(([a]) => exMap[a.executorId]?.tipo !== 'terceiro'), te = idx.filter(([a]) => exMap[a.executorId]?.tipo === 'terceiro');
-      const blocoAt = (pr.length ? '<h3 style="margin:6px 0">Execução própria e auxiliares</h3>' + pr.map(([a, i]) => lin(a, i)).join('') : '') +
-        (te.length ? `<div class="bloco-terc"><h3 style="margin:6px 0">Executados por terceirizados</h3>${te.map(([a, i]) => lin(a, i)).join('')}<div class="linha"><span>Total de repasse aos terceirizados</span><b>${moeda(c.repTerc)}</b></div></div>` : '') || '<p class="dica">Nenhum serviço adicionado.</p>';
+      const blocoAt = !st.ats.length ? '<p class="vazio-s">Nenhum serviço ainda. Adicione a mão de obra que será cobrada.</p>'
+        : (te.length && pr.length ? '<h3 class="sub-t">Execução própria e auxiliares</h3>' : '') + pr.map(([a, i]) => lin(a, i)).join('') +
+          (te.length ? `<h3 class="sub-t terc"><span class="tag">Terceirizados</span><span>repasse ${moeda(c.repTerc)}</span></h3>${te.map(([a, i]) => lin(a, i)).join('')}` : '');
+      // ---- Materiais
+      const blocoMat = st.mats.map((m, i) => `<div class="linha item"><span data-mat="${i}" role="button" tabindex="0">${esc(m.item)}<small>${m.qtd} ${esc(m.unidade)} × ${moeda(m.preco)}${m.precoCotado != null ? ' · cotado ' + moeda(m.precoCotado) : ''}</small>${Cad.miniFotos(m.fotos)}</span><b>${moeda(m.qtd * m.preco)}</b><button type="button" class="ico" data-a="pq" data-i="${i}" aria-label="Pesquisar preço de ${esc(m.item)}" title="Pesquisar preço">${LUPA}</button></div>`).join('')
+        || '<p class="vazio-s">Nenhum material ainda.</p>';
+      const nAg = vAg.length, cont = { visitas: nAg || '', servicos: st.ats.length || '', materiais: st.mats.length || '' };
       el.innerHTML = `${o.clienteId ? '' : '<div class="alerta">Escolha o cliente para o pedido começar a ser salvo automaticamente.</div>'}
-<div class="card"><h2>${o.numero ? 'Pedido ' + o.numero : 'Novo pedido'}</h2>
+<section class="card ped-cab s-${o.status}">
+  <div class="cab-l1"><span class="cab-num">${o.numero ? 'Pedido ' + o.numero : 'Novo pedido'}</span><span class="etq st">${STATUS[o.status]}</span>${etqPrio(o)}</div>
+  <p class="cab-cli">${esc(cmv[o.clienteId]?.nome || 'Cliente não escolhido')}</p><p class="cab-desc" data-v="desc">${esc(o.descricao || 'Sem descrição')}</p>
+  <div class="kpis"><div><span>Total</span><b data-v="total">${moeda(c.total)}</b></div><div><span>Recebido</span><b>${moeda(pago)}</b></div><div><span>A receber</span><b data-v="saldo">${moeda(Math.max(0, c.total - pago))}</b></div></div>
+  <div class="barra-pag" aria-hidden="true"><i style="width:${pct}%"></i></div>
+  ${progresso(o.status, true)}
+</section>
+<nav class="secnav" aria-label="Seções do pedido">${SECOES.map(([k, t]) => `<button type="button" data-ir="${k}">${t}${cont[k] ? ` <small>${cont[k]}</small>` : ''}</button>`).join('')}</nav>
+
+<section class="card sec" id="sec-dados">${cabSec('Dados do pedido')}
   <label class="campo"><span>Cliente</span>${sel('clienteId', [['', '— escolha o cliente —'], ...clientes.map(x => [x.id, x.nome])])}</label>
-  <div class="acoes" style="margin-bottom:12px"><button class="btn mini sec" data-a="novoCli">+ Novo cliente</button>${o.clienteId ? `<a class="btn mini sec" href="#/cliente?id=${o.clienteId}">Ver tudo do cliente</a>` : ''}</div>
-  ${inp('descricao', 'Descrição do trabalho')}${inp('data', 'Data', 'date')}${inp('validade', 'Válido até', 'date')}
-  <label class="campo"><span>Prioridade (ordem na tela inicial)</span>${sel('prioridade', Object.entries(PRIO))}</label>
-  <label class="campo"><span>Situação</span>${sel('status', Object.entries(STATUS))}</label>
-  ${progresso(o.status, true)}</div>
-${visHtml}
-<div class="card"><h2>Serviços</h2>
+  <div class="lnks"><button type="button" class="lnk" data-a="novoCli">+ Novo cliente</button>${o.clienteId ? `<a class="lnk" href="#/cliente?id=${o.clienteId}">Ver tudo do cliente</a>` : ''}</div>
+  ${inp('descricao', 'Descrição do trabalho')}
+  <div class="duas">${inp('data', 'Data', 'date')}${inp('validade', 'Válido até', 'date')}</div>
+  <div class="duas"><label class="campo"><span>Prioridade</span>${sel('prioridade', Object.entries(PRIO))}</label><label class="campo"><span>Situação</span>${sel('status', Object.entries(STATUS))}</label></div>
+</section>
+
+<section class="card sec" id="sec-visitas">${cabSec('Visitas', '', o.clienteId ? '<button type="button" class="btn mini sec" data-a="visita">+ Agendar</button>' : '')}${visHtml}</section>
+
+<section class="card sec" id="sec-servicos">${cabSec('Serviços', st.ats.length ? moeda(c.mo) : '')}
   ${blocoAt}
-  ${st.ats.length ? '<p class="dica">Toque num serviço para ver ou adicionar fotos do local.</p>' : ''}<button class="btn sec" data-a="addAt">+ Adicionar serviço</button><a class="btn mini sec" style="margin-top:10px" href="#/terceirizados">Cadastro de terceirizados</a></div>
-<div class="card"><h2>Materiais</h2>
-  <label class="campo"><span>Materiais fornecidos por</span>${sel('fornecedor', Object.entries(FORN))}</label>
-  ${st.mats.map((m, i) => `<div class="linha"><span data-mat="${i}" role="button" tabindex="0" style="cursor:pointer;flex:1">${esc(m.item)}<small>${m.qtd} ${esc(m.unidade)} × ${moeda(m.preco)}${m.precoCotado != null ? ' · cotado ' + moeda(m.precoCotado) : ''}</small>${Cad.miniFotos(m.fotos)}</span><span style="text-align:right"><b>${moeda(m.qtd * m.preco)}</b><br><button class="btn mini sec" data-a="pq" data-i="${i}">Pesquisar preço</button></span></div>`).join('') || '<p class="dica">Nenhum material adicionado.</p>'}
-  ${st.mats.length ? '<p class="dica">Toque num material para adicionar fotos (aparecem no orçamento do cliente).</p>' : ''}<div class="acoes"><button class="btn sec" data-a="addMat">+ Item</button><button class="btn sec" data-a="addCat">+ Do catálogo</button></div></div>
-<div class="card"><h2>Desconto ou acréscimo</h2><div class="acoes">${sel('ajusteSinal', [[-1, 'Desconto'], [1, 'Acréscimo']], 'Desconto ou acréscimo')}${sel('ajusteModo', [['valor', 'em R$'], ['pct', 'em %']], 'Em reais ou em percentual')}</div>${inp('ajusteValor', 'Valor', 'number')}</div>
-<div class="card" id="tot">${totHtml(c)}</div>
-<div class="card"><h2>Pagamentos do pedido <span class="etq ${pgc}">${pgt}</span></h2>
-  ${o.id ? `${linhaT('Total do pedido', moeda(c.total))}${linhaT('Já recebido', moeda(pago))}${prevd ? linhaT('Previsto (a receber)', moeda(prevd)) : ''}${linhaT('Saldo a receber', moeda(Math.max(0, c.total - pago)), 1)}
-  ${st.recs.map(r => `<div class="linha" data-rec="${r.id}" role="button" tabindex="0" style="cursor:pointer"><span>${moeda(r.valor)}<small>${r.status === 'recebido' ? 'Recebido em ' + data(r.dataRecebida) : 'Vence em ' + data(r.vencimento)} · ${esc(Fin.rotForma(r))}</small></span><b>${r.status === 'recebido' ? 'Recebido' : 'Previsto'}</b></div>`).join('')}
-  <button class="btn" data-a="pagar">+ Registrar pagamento</button>` : '<p class="dica">Escolha o cliente para poder registrar pagamentos deste pedido.</p>'}</div>
-<div class="card"><h2>Forma de pagamento combinada</h2><p class="dica">O que foi combinado com o cliente (aparece no orçamento enviado). Os pagamentos recebidos ficam no cartão acima.</p>
-  <label class="campo"><span>Como o cliente vai pagar</span>${sel('pagForma', [['', '— não definida —'], ...Object.entries(FORMAS_PAG)])}</label>
-  ${o.pagForma === 'credito' ? `${inp('pagParcelas', 'Quantidade de parcelas', 'number')}${inp('pagTotalCartao', 'Valor total no cartão (R$) — em branco = total do orçamento', 'number')}<div id="parc">${parcHtml(c)}</div>` : ''}
-  ${ta('condicoes', 'Outras condições (ex.: 50% de entrada)')}</div>
-<div class="card"><h2>Condições</h2>${inp('garantiaDias', 'Garantia (dias após a conclusão)', 'number')}${ta('obs', 'Observações')}</div>
-<button class="btn" data-a="salvar">Salvar pedido</button>
-${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Enviar orçamento para o cliente</a><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button>${o.status === 'cancelado' ? '<button class="btn" data-a="restaurar">Restaurar pedido</button><button class="btn perigo" data-a="delDef">Excluir definitivamente</button>' : '<button class="btn perigo" data-a="del">Excluir pedido</button>'}` : ''}`;
+  ${st.ats.length ? '<p class="dica">Toque num serviço para ver, editar ou pôr fotos do local.</p>' : ''}
+  <button class="btn add" data-a="addAt">+ Adicionar serviço</button>
+  <div class="sec-pe"><a class="lnk" href="#/terceirizados">Cadastro de terceirizados</a></div>
+</section>
+
+<section class="card sec" id="sec-materiais">${cabSec('Materiais', st.mats.length ? (o.fornecedor === 'marceneiro' ? moeda(c.matTot) : 'não somados') : '')}
+  <div class="campo"><span>Quem compra os materiais</span>${seg('fornecedor', [['marceneiro', 'Eu compro'], ['cliente', 'O cliente'], ['na', 'Não se aplica']], 'Quem compra os materiais')}</div>
+  ${o.fornecedor !== 'marceneiro' && st.mats.length ? `<p class="dica">${o.fornecedor === 'cliente' ? 'O cliente compra: os materiais aparecem só como lista e não entram no total.' : 'Os materiais não entram no total.'}</p>` : ''}
+  ${blocoMat}
+  ${st.mats.length ? '<p class="dica">Toque num material para editar ou pôr fotos (aparecem no orçamento do cliente). A lupa pesquisa o preço.</p>' : ''}
+  <div class="acoes"><button class="btn add" data-a="addMat">+ Item</button><button class="btn add" data-a="addCat">+ Do catálogo</button></div>
+</section>
+
+<section class="card sec" id="sec-ajuste">${cabSec('Desconto ou acréscimo')}
+  <div class="campo">${seg('ajusteSinal', [[-1, 'Desconto'], [1, 'Acréscimo']], 'Desconto ou acréscimo')}</div>
+  <div class="duas"><div class="campo"><span>Em</span>${seg('ajusteModo', [['valor', 'R$'], ['pct', '%']], 'Em reais ou em percentual')}</div>${inp('ajusteValor', 'Valor', 'number')}</div>
+  <p class="dica" data-v="aj">${c.aj ? `${c.aj < 0 ? 'Desconto' : 'Acréscimo'} de ${moeda(Math.abs(c.aj))} no total` : 'Sem desconto nem acréscimo'}</p>
+</section>
+
+<section class="card sec resumo" id="tot">${totHtml(c)}</section>
+
+<section class="card sec" id="sec-pagamento">${cabSec('Pagamento', '', `<span class="etq ${pgc}">${pgt}</span>`)}
+  <h3 class="sub-t">Combinado com o cliente</h3>
+  <p class="dica">Aparece no orçamento enviado.</p>
+  <label class="campo"><span>Forma de pagamento</span>${sel('pagForma', [['', '— não definida —'], ...Object.entries(FORMAS_PAG)])}</label>
+  ${o.pagForma === 'credito' ? `<div class="duas">${inp('pagParcelas', 'Parcelas', 'number')}${inp('pagTotalCartao', 'Total no cartão (R$)', 'number')}</div><p class="dica">Total no cartão em branco = total do pedido.</p><div id="parc">${parcHtml(c)}</div>` : ''}
+  ${ta('condicoes', 'Condições de pagamento (ex.: 50% de entrada)')}
+  <h3 class="sub-t sep">Recebimentos</h3>
+  ${o.id ? `<div class="barra-pag" aria-hidden="true"><i style="width:${pct}%"></i></div>
+  <div class="kpis mini"><div><span>Recebido</span><b>${moeda(pago)}</b></div>${prevd ? `<div><span>Previsto</span><b>${moeda(prevd)}</b></div>` : ''}<div><span>Saldo</span><b data-v="saldo">${moeda(Math.max(0, c.total - pago))}</b></div></div>
+  ${st.recs.map(r => `<div class="linha item" data-rec="${r.id}" role="button" tabindex="0"><span>${moeda(r.valor)}<small>${r.status === 'recebido' ? 'Recebido em ' + data(r.dataRecebida) : 'Vence em ' + data(r.vencimento)} · ${esc(Fin.rotForma(r))}</small></span><span class="etq ${r.status === 'recebido' ? 'pg-pago' : 'pg-parcial'}">${r.status === 'recebido' ? 'Recebido' : 'Previsto'}</span></div>`).join('') || '<p class="vazio-s">Nenhum pagamento registrado.</p>'}
+  <button class="btn add" data-a="pagar">+ Registrar pagamento</button>` : '<p class="vazio-s">Escolha o cliente para registrar pagamentos.</p>'}
+</section>
+
+<section class="card sec" id="sec-condicoes">${cabSec('Condições e observações')}
+  ${inp('garantiaDias', 'Garantia (dias após a conclusão)', 'number')}${ta('obs', 'Observações')}
+</section>
+
+<section class="sec acoes-ped">
+  <button class="btn" data-a="salvar">Salvar pedido</button><p class="dica centro">O pedido também é salvo sozinho a cada mudança.</p>
+  ${o.id ? `${o.servicoId ? `<a class="btn sec" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Enviar orçamento para o cliente</a>
+  <details class="mais-acoes"><summary>Mais opções</summary><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button>${o.status === 'cancelado' ? '<button class="btn" data-a="restaurar">Restaurar pedido</button><button class="btn perigo" data-a="delDef">Excluir definitivamente</button>' : '<button class="btn perigo" data-a="del">Excluir pedido</button>'}</details>` : ''}
+</section>`;
       scrollTo(0, y);
+      // barra de seções: fica logo abaixo do topo e marca a seção visível
+      el.style.setProperty('--topo-h', (document.querySelector('.topo')?.offsetHeight || 0) + 'px');
+      if (espiao) espiao.disconnect();
+      if ('IntersectionObserver' in window) {
+        const bts = Object.fromEntries([...el.querySelectorAll('[data-ir]')].map(b => [b.dataset.ir, b]));
+        espiao = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; const k = e.target.id.slice(4);
+          Object.values(bts).forEach(b => b.classList.toggle('on', b === bts[k])); const b = bts[k], nv = b?.parentElement; if (nv) nv.scrollTo({ left: b.offsetLeft - (nv.clientWidth - b.offsetWidth) / 2 }); }), { rootMargin: '-40% 0px -55% 0px' });
+        SECOES.forEach(([k]) => { const s = el.querySelector('#sec-' + k); if (s) espiao.observe(s); });
+      }
     }
 
     const abrirAt = async i => {
@@ -320,7 +389,7 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
       st.o[k] = NUM.includes(k) ? (t.value === '' ? null : Number(t.value)) : t.value;
       if (k === 'pagForma' && t.value === 'credito' && !st.o.pagParcelas) st.o.pagParcelas = 1;
       if (k === 'clienteId') await recarregar();
-      if (k === 'fornecedor' || k === 'clienteId' || k === 'pagForma' || k === 'status') pinta(); else pintaTot();
+      if (['fornecedor', 'clienteId', 'pagForma', 'status', 'prioridade'].includes(k)) pinta(); else pintaTot();
       await gravar();
       if (k === 'status' && ['aprovado', 'execucao', 'concluido'].includes(t.value) && !st.o.servicoId && st.o.id && await confirmar(t.value === 'aprovado' ? 'Criar o serviço a partir deste pedido aprovado?'
         : `Este pedido ainda não tem serviço. Criar o serviço agora?${t.value === 'concluido' ? ' Depois toque em “Concluir serviço” para registrar a data e a garantia.' : ''}`, 'Criar serviço')) {
@@ -329,6 +398,8 @@ ${o.id ? `${o.servicoId ? `<a class="btn" href="#/servico?id=${o.servicoId}">Ver
     };
     el.oninput = e => { const k = e.target.dataset.k; if (k !== 'pagParcelas' && k !== 'pagTotalCartao') return; st.o[k] = e.target.value === '' ? null : Number(e.target.value); pintaTot(); };
     el.onclick = async e => {
+      const ir = e.target.closest('[data-ir]');
+      if (ir) { const sx = el.querySelector('#sec-' + ir.dataset.ir); if (sx) sx.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); return; }
       const et = e.target.closest('[data-etapa]');
       if (et) { const sl = el.querySelector('[data-k="status"]'); if (sl.value === et.dataset.etapa) return; sl.value = et.dataset.etapa; sl.dispatchEvent(new Event('change', { bubbles: true })); return; }
       const b = e.target.closest('[data-a]');

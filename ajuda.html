@@ -149,6 +149,7 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 <li>Preencha a <b>descrição do trabalho</b>, a data e a validade (calculada pela configuração).</li>
 <li>Adicione os <b>serviços</b> e os <b>materiais</b>, aplique desconto ou acréscimo e confira o total.</li>
 <li>Combine a forma de pagamento e envie o orçamento ao cliente.</li></ol>
+<p>A tela do pedido é dividida em seções: <b>Dados</b>, <b>Visitas</b>, <b>Serviços</b>, <b>Materiais</b>, <b>Desconto</b>, <b>Pagamento</b> e <b>Condições</b>. O topo mostra um resumo (cliente, total, recebido e a receber). Logo abaixo, a barra de seções leva direto a cada parte e fica sempre visível ao rolar a tela.</p>
 <div class="dica"><b>Atalho pelo cliente</b>Na tela “Tudo do cliente”, o botão <kbd>+ Novo pedido para este cliente</kbd> já abre o pedido com o cliente escolhido.</div></article>
 <article class="topico" id="situacoes"><h3>Situações do pedido e barra de progresso</h3>
 <p>A barra colorida no pedido mostra em que etapa ele está. <b>Toque numa etapa</b> para mudar a situação.</p>
@@ -173,28 +174,28 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 <p>As fotos aparecem em miniatura na linha do serviço. Elas vão junto quando o pedido vira serviço e aparecem na <b>OS interna</b> e na <b>OS do terceirizado</b>.</p>
 <div class="dica"><b>Tamanho das fotos</b>As fotos são reduzidas automaticamente para ocupar pouco espaço, mas entram no backup, que fica maior.</div></article>
 <article class="topico" id="materiais-pedido"><h3>Materiais do pedido e fotos dos materiais</h3>
-<ul><li><b>Materiais fornecidos por:</b> Marceneiro (entra no total), Cliente (só lista) ou Não se aplica.</li>
+<ul><li><b>Quem compra os materiais:</b> Eu compro (entra no total), O cliente (só lista) ou Não se aplica.</li>
 <li><kbd>+ Item</kbd> cria um material digitado. <kbd>+ Do catálogo</kbd> usa um material cadastrado, com o último preço e as fotos dele.</li>
-<li><kbd>Pesquisar preço</kbd> abre os sites de pesquisa. Depois você pode registrar o preço encontrado como cotação.</li>
+<li>A <kbd>lupa</kbd> ao lado do material pesquisa o preço nos sites. Depois você pode registrar o preço encontrado como cotação.</li>
 <li><b>Fotos do material:</b> toque no material e depois em <kbd>📷 Adicionar fotos</kbd>. Elas aparecem no <b>orçamento enviado ao cliente</b>.</li></ul></article>
-<article class="topico" id="desconto"><h3>Desconto ou acréscimo</h3><p>Escolha Desconto ou Acréscimo, em R$ ou em %, e informe o valor. O total é recalculado na hora.</p></article>
+<article class="topico" id="desconto"><h3>Desconto ou acréscimo</h3><p>Escolha Desconto ou Acréscimo, em R$ ou em %, e informe o valor. O total é recalculado na hora. Logo abaixo, o <b>Resumo de valores</b> mostra o total do pedido e, separado, o que é só seu: repasses e quanto fica com você (isso não aparece no orçamento do cliente).</p></article>
 <article class="topico" id="pag-pedido"><h3>Pagamentos do pedido</h3>
 <p>Um pedido pode ser pago mesmo antes de virar serviço (ex.: entrada).</p>
-<ol><li>No cartão <b>Pagamentos do pedido</b>, toque em <kbd>+ Registrar pagamento</kbd>.</li>
+<ol><li>Na seção <b>Pagamento</b>, parte <b>Recebimentos</b>, toque em <kbd>+ Registrar pagamento</kbd>.</li>
 <li>Escolha a forma: <b>Dinheiro</b>, <b>Pix</b>, <b>Cartão</b> ou Outros.</li>
 <li>Se for Cartão, escolha <b>Débito</b> ou <b>Crédito</b>. No crédito, informe o <b>número de parcelas</b>.</li>
 <li>Marque “Já recebido” (com data) ou “Previsto” (com vencimento).</li></ol>
-<p>O cartão mostra o total, o já recebido, o previsto e o saldo. A etiqueta indica <span class="etq" style="color:var(--mudo)">Sem pagamento</span>, <span class="etq" style="color:var(--aviso)">Parcial</span> ou <span class="etq" style="color:var(--ok)">Pago</span>. Toque num pagamento para registrar como recebido, editar ou excluir.</p></article>
+<p>A seção mostra o já recebido, o previsto e o saldo, com uma barra de quanto já foi pago. A etiqueta indica <span class="etq" style="color:var(--mudo)">Sem pagamento</span>, <span class="etq" style="color:var(--aviso)">Parcial</span> ou <span class="etq" style="color:var(--ok)">Pago</span>. Toque num pagamento para registrar como recebido, editar ou excluir.</p></article>
 <article class="topico" id="forma-combinada"><h3>Forma de pagamento combinada e parcelas no cartão</h3>
-<p>No cartão <b>Forma de pagamento combinada</b> fica registrado o que foi combinado com o cliente. Isso aparece no orçamento enviado. No <b>crédito</b>, informe as parcelas e, se houver juros da maquininha, o valor total no cartão. O sistema mostra o valor de cada parcela e o acréscimo.</p></article>
+<p>Na seção <b>Pagamento</b>, a parte <b>Combinado com o cliente</b> guarda a forma de pagamento e as condições (ex.: 50% de entrada). Isso aparece no orçamento enviado. No <b>crédito</b>, informe as parcelas e, se houver juros da maquininha, o valor total no cartão. O sistema mostra o valor da parcela e o acréscimo; toque em <kbd>Ver as parcelas</kbd> para a lista completa.</p></article>
 <article class="topico" id="visitas-pedido"><h3>Visitas do cliente dentro do pedido</h3>
-<p>O cartão <b>Visitas do cliente</b> permite <kbd>+ Agendar visita</kbd> e mostra as agendadas, o histórico das realizadas e as canceladas daquele cliente. Elas são as mesmas da <a href="#agenda">Agenda</a>.</p></article>
+<p>A seção <b>Visitas</b> permite <kbd>+ Agendar</kbd> e mostra as visitas agendadas do cliente. As realizadas e canceladas ficam em <kbd>Histórico</kbd>. Elas são as mesmas da <a href="#agenda">Agenda</a>.</p></article>
 <article class="topico" id="enviar-orcamento"><h3>Enviar orçamento para o cliente</h3><span class="caminho">Pedido → Enviar orçamento para o cliente</span>
 <p>Mostra o orçamento sem nenhum dado interno (repasses e custos), com logotipo, serviços, materiais, fotos dos materiais, total, validade, forma de pagamento, garantia e rodapé.</p>
 <ul><li><kbd>Enviar pelo WhatsApp</kbd>: monta a mensagem com o resumo.</li><li><kbd>Imprimir / salvar como PDF</kbd>: gera o PDF com as fotos.</li></ul>
 <p>Ao usar uma das duas opções, um pedido em “Orçamento” passa para “Enviado ao cliente”.</p></article>
 <article class="topico" id="outras-acoes-pedido"><h3>Duplicar, modelo recorrente e ver serviço</h3>
-<ul><li><kbd>Duplicar</kbd>: cria uma cópia na situação Orçamento.</li><li><kbd>Salvar como modelo recorrente</kbd>: veja <a href="#recorrentes">Pedidos recorrentes</a>.</li><li><kbd>Ver serviço</kbd>: aparece depois que o pedido foi aprovado.</li><li><kbd>Ver tudo do cliente</kbd>: abre o histórico completo do cliente.</li></ul></article>
+<ul><li><kbd>Duplicar</kbd>, <kbd>Salvar como modelo recorrente</kbd> e <kbd>Excluir pedido</kbd> ficam em <kbd>Mais opções</kbd>, no fim do pedido.</li><li><kbd>Duplicar</kbd>: cria uma cópia na situação Orçamento.</li><li><kbd>Salvar como modelo recorrente</kbd>: veja <a href="#recorrentes">Pedidos recorrentes</a>.</li><li><kbd>Ver serviço</kbd>: aparece depois que o pedido foi aprovado.</li><li><kbd>Ver tudo do cliente</kbd>: abre o histórico completo do cliente.</li></ul></article>
 <article class="topico" id="excluir-pedido"><h3>Excluir, restaurar e excluir definitivamente</h3>
 <ol><li><kbd>Excluir pedido</kbd> não apaga: marca o pedido como <b>Cancelado</b>. Ele some da lista e só aparece ao filtrar por “Cancelado”.</li>
 <li>Abrindo um pedido cancelado aparecem <kbd>Restaurar pedido</kbd> (volta à situação anterior) e <kbd>Excluir definitivamente</kbd>.</li></ol>
