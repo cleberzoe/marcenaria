@@ -206,3 +206,76 @@ html[data-tema=escuro] .pe.feito .pb{color:var(--ptx)}
 .saldo .par{display:flex;gap:10px}
 .saldo .par span{flex:1;background:var(--bg);border-radius:10px;padding:8px 10px;font-size:.85rem;color:var(--mudo);font-weight:600}
 .saldo .par b{display:block;color:var(--tx);font-size:1.05rem}
+/* 1.18.0: tela do pedido em seções. Um resumo no topo, uma barra para pular entre as seções
+   e cada seção com o mesmo desenho: título, resumo curto à direita, lista e o botão de adicionar no fim. */
+.ped-cab{border-top:5px solid var(--sc,var(--prim));padding:16px 16px 10px}
+.cab-l1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.cab-l1 .etq.st,.cab-l1 .prio{margin:0}
+.cab-num{flex:1 0 100%;font-size:.85rem;font-weight:700;color:var(--mudo)}
+.cab-cli{margin:8px 0 0;font-size:1.35rem;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+.cab-desc{margin:2px 0 0;color:var(--mudo)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0 8px}
+.kpis div{min-width:0}
+.kpis span{display:block;font-size:.75rem;font-weight:700;color:var(--mudo);text-transform:uppercase;letter-spacing:.04em}
+.kpis b{display:block;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpis div:first-child b{color:var(--prim)}
+.kpis.mini{margin:8px 0 4px}
+.barra-pag{height:6px;border-radius:3px;background:var(--bd);overflow:hidden;margin-bottom:10px}
+.barra-pag i{display:block;height:100%;background:var(--ok);border-radius:3px}
+.ped-cab .prog{margin-top:12px}
+.secnav{position:sticky;top:var(--topo-h,0);z-index:4;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -16px 12px;padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--bd)}
+.secnav::-webkit-scrollbar{display:none}
+.secnav button{flex:none;min-height:38px;padding:4px 14px;border-radius:99px;border:1.5px solid var(--bd);background:var(--sup);color:var(--tx);font:inherit;font-size:.88rem;font-weight:700;cursor:pointer}
+.secnav button small{display:inline-block;min-width:20px;padding:0 5px;margin-left:2px;border-radius:99px;background:var(--bg);color:var(--mudo);font-size:.75rem}
+.secnav button.on{background:var(--prim);border-color:var(--prim);color:var(--ptx)}
+.secnav button.on small{background:color-mix(in srgb,var(--ptx) 22%,transparent);color:var(--ptx)}
+.secnav button:focus-visible{outline:3px solid var(--ac);outline-offset:1px}
+.sec{scroll-margin-top:calc(var(--topo-h,0px) + 64px);margin-bottom:16px}
+.sec-h{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-height:40px}
+.sec-t{margin:0;font-size:1.12rem;font-weight:800;letter-spacing:-.01em}
+.sec-h .sec-t{margin-right:auto}
+.sec-m{font-weight:800;color:var(--mudo)}
+.sec-h .etq{margin:0}
+.sub-t{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 2px;font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--mudo)}
+.sub-t.sep{margin-top:22px;padding-top:16px;border-top:1px solid var(--bd)}
+.sub-t.terc span:last-child{text-transform:none;letter-spacing:0;font-size:.85rem}
+.sub-t .tag{margin:0}
+.vazio-s{margin:4px 0 8px;padding:14px;border:1.5px dashed var(--bd);border-radius:10px;text-align:center;color:var(--mudo);font-size:.92rem}
+.linha.item{cursor:pointer;gap:8px}
+.linha.item>span:first-child{cursor:pointer}
+.linha.item .etq{margin:0}
+.ico{flex:none;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:var(--bg);color:var(--prim);cursor:pointer}
+.ico:focus-visible{outline:3px solid var(--ac)}
+.btn.add{background:transparent;color:var(--prim);border:1.5px dashed color-mix(in srgb,var(--prim) 55%,var(--bd));min-height:48px}
+.acoes .btn.add{margin-top:10px}
+.sec-pe{margin-top:8px;text-align:center}
+.lnks{display:flex;flex-wrap:wrap;gap:4px 18px;margin:-4px 0 12px}
+.lnk{display:inline-flex;align-items:center;min-height:40px;padding:0;border:0;background:none;color:var(--prim);font:inherit;font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.duas>.campo,.duas>.seg{margin-bottom:12px}
+.duas>*,.duas input{min-width:0}
+.seg{display:flex;padding:3px;gap:3px;border-radius:12px;background:var(--bg);border:1.5px solid var(--bd)}
+.seg label{flex:1;position:relative;min-width:0}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:42px;padding:4px 6px;border-radius:9px;font-size:.92rem;font-weight:700;color:var(--mudo);text-align:center;line-height:1.15}
+.seg input:checked+span{background:var(--sup);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+html[data-tema=escuro] .seg input:checked+span{background:var(--prim);color:var(--ptx)}
+.seg input:focus-visible+span{outline:3px solid var(--ac)}
+.campo>.seg{margin-top:0}
+details.hist{margin-top:6px}
+details.hist summary,details.parc-lista summary,details.mais-acoes summary{min-height:44px;display:flex;align-items:center;gap:6px;font-weight:700;color:var(--prim);cursor:pointer;list-style:none}
+details.hist summary::-webkit-details-marker,details.parc-lista summary::-webkit-details-marker,details.mais-acoes summary::-webkit-details-marker{display:none}
+details.hist summary::before,details.parc-lista summary::before,details.mais-acoes summary::before{content:"›";font-size:1.3rem;line-height:1;transition:transform .15s}
+details[open].hist summary::before,details[open].parc-lista summary::before,details[open].mais-acoes summary::before{transform:rotate(90deg)}
+.resumo .linha{padding:9px 0}
+.resumo .tot-final{border-top:2px solid var(--tx);border-bottom:0;margin-top:4px;padding-top:12px;font-size:1.15rem}
+.resumo .tot-final b{font-size:1.35rem;color:var(--prim)}
+.interno{margin-top:12px;padding:6px 12px;border-radius:10px;background:var(--bg);border:1.5px dashed var(--bd)}
+.interno-t{margin:6px 0 0;font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--mudo)}
+.parc-res{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:12px;border-radius:10px;background:var(--bg);margin-bottom:6px}
+.parc-res b{font-size:1.1rem}.mudo{color:var(--mudo)}
+.acoes-ped{margin-top:8px}
+.acoes-ped .dica.centro{text-align:center;margin:6px 0 4px}
+details.mais-acoes{margin-top:10px}
+details.mais-acoes summary{justify-content:center}
+@media (prefers-reduced-motion:reduce){details summary::before{transition:none}}
