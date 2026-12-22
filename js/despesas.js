@@ -65,7 +65,7 @@ const Desp = (() => {
     const rotMes = new Date(mes + '-01T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
     el.innerHTML = `<button class="btn" data-a="nova">+ Nova despesa</button>
 <div class="acoes"><button class="btn sec" data-m="-1">‹ Anterior</button><button class="btn sec" data-m="1">Próximo ›</button></div><input type="month" id="mes" value="${mes}" aria-label="Mês" style="margin-top:10px">
-<div class="card" style="margin-top:12px"><h2 style="text-transform:capitalize">${rotMes}</h2>${L('Despesas gerais da oficina', moeda(tot(ger)))}${L('Despesas dos serviços', moeda(tot(srv)))}${L('Total do mês', moeda(tot(ds)), 1)}
+<div class="card" style="margin-top:12px"><h2 class="ini-mai">${rotMes}</h2>${L('Despesas gerais da oficina', moeda(tot(ger)))}${L('Despesas dos serviços', moeda(tot(srv)))}${L('Total do mês', moeda(tot(ds)), 1)}
   ${porCategoria(ds).map(([n, v]) => L(`<small>${esc(n)}</small>`, moeda(v))).join('')}</div>
 <div class="card"><h2>Lançamentos</h2>${ds.map(d => linha(d, sm)).join('') || '<p class="dica">Nenhuma despesa neste mês.</p>'}</div>
 <button class="btn sec" data-a="fixas">Copiar despesas fixas do mês anterior</button>

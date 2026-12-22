@@ -20,6 +20,19 @@ const App = (() => {
     pedidos: '<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4"/>',
     empresa: '<path d="M4 10l1.5-5.5h13L20 10"/><path d="M4 10a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 13v7h13v-7M10 20v-4h4v4"/>',
     busca: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    clientes: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/>',
+    terceirizados: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 19.500c.5-3.5 3-5.5 6.5-5.500s6 2 6.5 5.5"/><path d="M15.5 5.300a3.5 3.5 0 0 1 0 6.400M18 14.600c2 .8 3.2 2.5 3.5 4.9"/>',
+    auxiliares: '<path d="M4 16.500a8 8 0 0 1 16 0z"/><path d="M2.5 16.500h19M10 9V5.500h4V9"/>',
+    materiais: '<path d="M12 3.5 3.5 8 12 12.5 20.5 8z"/><path d="M3.5 12 12 16.5 20.5 12M3.5 16 12 20.5 20.5 16"/>',
+    fornecedores: '<path d="M2.5 6h11.500v10.500H2.500zM14 10h4l3.5 3.500v3H14z"/><circle cx="7" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+    tipos: '<path d="M3.5 11.500v-8h8l9 9-8 8z"/><circle cx="8" cy="8" r="1.3"/>',
+    compras: '<path d="M3 4.500h2.500l2.5 11h10l2.5-8H6.5"/><circle cx="9.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>',
+    modelos: '<path d="M4.5 11a7.5 7.5 0 0 1 13-4.500L20 9M20 4v5h-5"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4.500L4 15M4 20v-5h5"/>',
+    financeiro: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.500v5M18 9.500v5"/>',
+    despesas: '<path d="M5.5 3.500h13v17l-2.2-1.5-2.1 1.5-2.2-1.5-2.2 1.5-2.1-1.5-2.2 1.500z"/><path d="M9 8.500h6M9 12.500h6"/>',
+    relatorios: '<path d="M4 4v16h16"/><path d="M8.5 16v-4M13 16V8M17.5 16v-6"/>',
+    config: '<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
+    ajuda: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.700a2.5 2.5 0 1 1 3.6 2.300c-.8.4-1.1.9-1.1 1.7"/><path d="M12 16.700v.1"/>',
     sistema: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>'
   };
   const icone = k => `<span class="icone" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONES[k]}</svg></span>`;
@@ -215,7 +228,7 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
     // a ajuda é uma página separada (ajuda.html); replace evita voltar para cá com o botão Voltar
     rota('ajuda', { titulo: 'Ajuda', render: () => location.replace('ajuda.html') });
     rota('mais', { titulo: 'Mais', render: el => el.innerHTML = MENU.map(([grupo, itens]) =>
-      `<div class="card"><h2>${grupo}</h2>${itens.map(([c, t]) => `<a class="linha" href="#/${c}"><span>${t}${rotas[c].pendente ? `<small>Etapa ${rotas[c].pendente}</small>` : ''}</span><span>›</span></a>`).join('')}</div>`).join('') });
+      `<div class="card"><h2>${grupo}</h2>${itens.map(([c, t]) => `<a class="linha" href="#/${c}"><span class="com-icone">${icone(c)}${t}${rotas[c].pendente ? `<small>Etapa ${rotas[c].pendente}</small>` : ''}</span><span>›</span></a>`).join('')}</div>`).join('') });
   }
 
   // ---- tela inicial: avisos vindos de "provedores" (cada módulo pode registrar o seu)

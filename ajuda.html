@@ -4,69 +4,66 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ajuda · Gestão de Marcenaria</title>
-<meta name="theme-color" content="#2F5D50">
+<meta name="theme-color" content="#EAF2FC">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="manifest" href="manifest.json">
-<script>try{var t=localStorage.getItem('tema')||'auto';var e=t==='escuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.tema=e?'escuro':'claro'}catch(_){}</script>
+<script>try{var t=localStorage.getItem('tema')||'auto';var e=t==='escuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);var d=document.documentElement.dataset;d.tema=e?'escuro':'claro';d.paleta=localStorage.getItem('paleta')||'azul-cristal'}catch(_){}</script>
+<link rel="stylesheet" href="css/temas.css">
 <style>
-:root{--bg:#F2F4F1;--sup:#fff;--tx:#1B2420;--mudo:#5D6B64;--prim:#2F5D50;--ptx:#fff;--ac:#B8892B;--bd:#D5DDD8;--perigo:#B3382C;--ok:#2E7D4F;--avbg:#FBF1D6;--aviso:#8A5F00;--info:#E8F1EE;
- --s-rascunho:#806A4C;--s-enviado:#9C5F2A;--s-aprovado:#8E3B34;--s-execucao:#2F5D50;--s-concluido:#3B2A20;--c-prox:#2F5D50;--c-hoje:#8A5F00;--c-real:#3B2A20;--c-canc:#6B7280;--c-atr:#B3382C}
-html[data-tema=escuro]{--bg:#111815;--sup:#1B2622;--tx:#E6EDE9;--mudo:#95A59D;--prim:#6FB59F;--ptx:#0E1713;--ac:#D9A94A;--bd:#2C3A34;--perigo:#E27B6E;--ok:#6FC08F;--avbg:#2E2711;--aviso:#E0B34F;--info:#1F2E29;color-scheme:dark;
- --s-rascunho:#CBB892;--s-enviado:#E39A5C;--s-aprovado:#E0847A;--s-execucao:#6FB59F;--s-concluido:#B59A85;--c-prox:#6FB59F;--c-hoje:#E0B34F;--c-real:#B59A85;--c-canc:#9AA3AF;--c-atr:#E27B6E}
-html[data-tema=escuro] .topo{background:#1F3D35;color:#E6EDE9}
-@font-face{font-family:"Figtree";src:url(fonts/figtree.woff2) format("woff2");font-weight:300 900;font-style:normal;font-display:swap}
+:root{--info:color-mix(in srgb,var(--prim) 9%,var(--sup))}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:150px}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.6 "Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;color:var(--tx);font:1.0625rem/1.6 "Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--prim)}
-.topo{position:sticky;top:0;z-index:10;background:var(--prim);color:var(--ptx);padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
-.topo-l{display:flex;align-items:center;gap:10px;max-width:1100px;margin:0 auto}
-.topo h1{margin:0;font-size:1.25rem;font-weight:800;flex:1}
-.voltar{color:var(--ptx);text-decoration:none;font-weight:700;font-size:.9rem;border:2px solid currentColor;border-radius:99px;padding:6px 14px;white-space:nowrap}
-.busca{max-width:1100px;margin:10px auto 0;position:relative}
-.busca input{width:100%;min-height:50px;border:0;border-radius:12px;padding:10px 44px 10px 46px;font:inherit;background:var(--sup);color:var(--tx);box-shadow:0 1px 0 rgba(0,0,0,.05)}
-.busca input:focus{outline:3px solid var(--ac)}
+.topo{position:sticky;top:calc(env(safe-area-inset-top) + 8px);z-index:10;width:calc(100% - 16px);max-width:1084px;margin:calc(env(safe-area-inset-top) + 8px) auto 0;padding:8px}
+.topo-l{display:flex;align-items:center;gap:12px;min-height:44px;padding-left:8px}
+.topo h1{margin:0;font-size:1.25rem;font-weight:700;letter-spacing:-.01em;flex:1}
+.voltar{display:inline-flex;align-items:center;min-height:44px;background:var(--prim);color:var(--ptx);text-decoration:none;font-weight:600;font-size:.9375rem;border-radius:16px;padding:4px 16px;white-space:nowrap}
+.busca{margin:8px 0 0;position:relative}
+.busca input{width:100%;min-height:52px;border:1px solid var(--bd-campo);border-radius:16px;padding:12px 48px;font:inherit;background:var(--campo);color:var(--tx)}
+.busca input::placeholder{color:var(--mudo);opacity:1}
+.busca input:focus{outline:2px solid transparent;border-color:var(--prim);box-shadow:0 0 0 3px color-mix(in srgb,var(--prim) 30%,transparent)}
+:focus-visible{outline:3px solid var(--prim);outline-offset:2px}
 .busca svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--mudo)}
-.busca button{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:var(--mudo);font-size:1.3rem;cursor:pointer}
+.busca button{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--mudo);font-size:1.3rem;cursor:pointer}
 .busca input::-webkit-search-cancel-button{display:none}
 .layout>*{min-width:0}
-.res{max-width:1100px;margin:6px auto 0;font-size:.85rem;min-height:1.2em;opacity:.9}
+.res{margin:0 8px;font-size:.875rem}.res:not(:empty){margin-top:8px}
 .layout{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:24px}
 @media (min-width:900px){.layout{grid-template-columns:270px 1fr}.indice{position:sticky;top:160px;max-height:calc(100vh - 180px);overflow:auto}}
-.indice{background:var(--sup);border:1px solid var(--bd);border-radius:14px;padding:14px;align-self:start}
-.indice h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mudo);margin:0 0 8px}
+.indice{background:var(--sup);border:1px solid var(--bd);border-radius:20px;padding:16px;align-self:start}
+.indice h2{font-size:.9375rem;font-weight:600;color:var(--mudo);margin:0 0 8px}
 .indice ol{list-style:none;margin:0;padding:0;counter-reset:i}
-.indice li a{display:flex;gap:10px;align-items:center;padding:7px 8px;border-radius:8px;text-decoration:none;color:var(--tx);font-size:.93rem;font-weight:600}
+.indice li a{display:flex;gap:10px;align-items:center;padding:8px;min-height:44px;border-radius:12px;text-decoration:none;color:var(--tx);font-size:.93rem;font-weight:600}
 .indice li a:hover,.indice li a.on{background:var(--info);color:var(--prim)}
 .indice li a span{font-size:1.1rem;width:24px;text-align:center}
 .indice li.vz{display:none}
 @media (max-width:899px){.indice details>summary{font-weight:800;cursor:pointer;list-style:none;display:flex;justify-content:space-between}.indice details>summary::after{content:"▾"}.indice details[open]>summary::after{content:"▴"}.indice ol{display:grid;grid-template-columns:1fr 1fr;gap:2px;margin-top:10px}.indice li a{font-size:.85rem;padding:8px 6px}}
 @media (min-width:900px){.indice details{display:none}}
 @media (max-width:899px){.indice>h2,.indice>ol{display:none}}
-.hero{background:linear-gradient(135deg,var(--prim),color-mix(in srgb,var(--prim) 70%,var(--ac)));color:var(--ptx);border-radius:16px;padding:22px}
-.hero h2{margin:0 0 6px;font-size:1.45rem}.hero p{margin:0;opacity:.95}
+.hero{background:var(--prim);color:var(--ptx);border-radius:20px;padding:24px 16px}
+.hero h2{margin:0 0 6px;font-size:1.45rem}.hero p{margin:0}
 .atalhos{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.atalhos a{background:rgba(255,255,255,.18);color:var(--ptx);text-decoration:none;padding:6px 12px;border-radius:99px;font-size:.85rem;font-weight:700}
-html[data-tema=escuro] .atalhos a{background:rgba(0,0,0,.18)}
+.atalhos a{display:inline-flex;align-items:center;min-height:44px;background:var(--sup);color:var(--prim);text-decoration:none;padding:4px 16px;border-radius:99px;font-size:.9375rem;font-weight:600}
 section.cap{margin-top:28px}
 section.cap>h2{display:flex;align-items:center;gap:10px;font-size:1.35rem;margin:0 0 4px}
 section.cap>h2 .ic{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--info);font-size:1.3rem}
 section.cap>p.sub{color:var(--mudo);margin:0 0 12px}
-.topico{background:var(--sup);border:1px solid var(--bd);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.topico{background:var(--sup);border:1px solid var(--bd);border-radius:20px;padding:16px;margin-bottom:16px}
 .topico h3{margin:0 0 6px;font-size:1.08rem}
 .topico p{margin:6px 0}
 .topico ol,.topico ul{margin:6px 0;padding-left:22px}.topico li{margin-bottom:4px}
 .caminho{display:inline-block;font-size:.8rem;font-weight:700;color:var(--prim);background:var(--info);border-radius:6px;padding:1px 8px;margin-bottom:4px}
-.dica,.aviso{border-radius:10px;padding:10px 12px;margin:10px 0 4px;font-size:.93rem}
-.dica{background:var(--info);border-left:5px solid var(--prim)}
-.aviso{background:var(--avbg);color:var(--aviso);border-left:5px solid var(--ac);font-weight:600}
+.dica,.aviso{border-radius:14px;padding:12px 16px;margin:12px 0 4px;font-size:.9375rem}
+.dica{background:var(--info)}
+.aviso{background:var(--avbg);color:var(--aviso);font-weight:600}
 .dica b:first-child,.aviso b:first-child{display:block}
-kbd,.bt{display:inline-block;font:700 .85em system-ui,sans-serif;border:1.5px solid var(--prim);color:var(--prim);border-radius:7px;padding:0 6px}
-.etq{display:inline-block;font-size:.75rem;font-weight:800;padding:1px 9px;border-radius:99px;border:1.5px solid currentColor;white-space:nowrap}
+kbd,.bt{display:inline-block;font:600 .875em/1.5 inherit;font-family:inherit;border:1px solid color-mix(in srgb,var(--prim) 40%,var(--sup));background:var(--info);color:var(--prim);border-radius:8px;padding:0 8px}
+.etq{display:inline-block;font-size:.8125rem;font-weight:600;line-height:1.3;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,currentColor var(--tinta),var(--sup));white-space:nowrap}
 .fluxo{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
 .fluxo i{font-style:normal;color:var(--mudo)}
-table{width:100%;border-collapse:collapse;font-size:.92rem;margin:8px 0}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}th{color:var(--mudo);font-size:.8rem;text-transform:uppercase;letter-spacing:.03em}
+table{width:100%;border-collapse:collapse;font-size:.92rem;margin:8px 0}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--bd);vertical-align:top}th{color:var(--mudo);font-size:.875rem;font-weight:600}
 mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 .topico.vz,section.cap.vz{display:none}
 .nada{display:none;text-align:center;color:var(--mudo);padding:40px 10px}
@@ -78,7 +75,7 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 </style>
 </head>
 <body>
-<header class="topo">
+<header class="topo vidro">
   <div class="topo-l"><h1>Ajuda do sistema</h1><a class="voltar" href="./#/mais">← Voltar ao app</a></div>
   <div class="busca" role="search">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -200,7 +197,7 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 <ol><li><kbd>Excluir pedido</kbd> não apaga: marca o pedido como <b>Cancelado</b>. Ele some da lista e só aparece ao filtrar por “Cancelado”.</li>
 <li>Abrindo um pedido cancelado aparecem <kbd>Restaurar pedido</kbd> (volta à situação anterior) e <kbd>Excluir definitivamente</kbd>.</li></ol>
 <div class="aviso"><b>Atenção</b>“Excluir definitivamente” apaga o pedido e os pagamentos dele e não pode ser desfeito. Um pedido com serviço ativo precisa que o serviço seja cancelado antes.</div></article>
-<article class="topico" id="lista-pedidos"><h3>Lista de pedidos e filtro</h3><p>Cada pedido mostra número, cliente, situação (com cor e mini barra de progresso), prioridade, valor e situação do pagamento. Use o filtro para ver só uma situação. “Todas as situações” não inclui os cancelados. Em <b>Ordenar por</b> escolha prioridade, data da próxima visita ou valor.</p></article>
+<article class="topico" id="lista-pedidos"><h3>Lista de pedidos e filtro</h3><p>Cada pedido mostra número, cliente, situação, prioridade, valor e situação do pagamento. Use o filtro para ver só uma situação. “Todas as situações” não inclui os cancelados. Em <b>Ordenar por</b> escolha prioridade, data da próxima visita ou valor.</p></article>
 </section>
 
 <!-- ============ SERVIÇOS ============ -->
@@ -311,7 +308,7 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 <article class="topico" id="cfg-empresa"><h3>Dados da empresa</h3><p>Nome, telefone, logotipo e rodapé do orçamento. Aparecem no orçamento do cliente, nas OS, nos relatórios e no topo da tela inicial.</p></article>
 <article class="topico" id="cfg-pedidos"><h3>Pedidos e terceirização</h3><ul><li><b>Percentual padrão de terceirização</b> e se ele incide só sobre o serviço ou sobre serviço + materiais.</li><li><b>Validade do orçamento</b> (dias) e <b>garantia padrão</b> (dias após a conclusão).</li><li>Mostrar ou não o telefone do cliente na OS do terceirizado.</li></ul></article>
 <article class="topico" id="cfg-sites"><h3>Sites para pesquisar preços</h3><p>Lista de lojas usadas em “Pesquisar preço”. No endereço de busca, escreva <code>{termo}</code> onde entra o nome do material. Cada site pode ser ativado ou desativado.</p></article>
-<article class="topico" id="cfg-aparencia"><h3>Aparência</h3><p>Tema claro, escuro ou automático (igual ao celular).</p></article>
+<article class="topico" id="cfg-aparencia"><h3>Aparência</h3><p>Escolha uma das 10 opções de cores: <b>Azul Cristal</b>, <b>Oceano</b>, <b>Índigo</b>, <b>Grafite</b> e <b>Oficina</b>, cada uma em versão clara e escura. A mudança aparece na hora e vale também para esta Ajuda.</p><p>Para o sistema ficar claro ou escuro junto com o celular, marque “Alternar entre claro e escuro junto com o celular”. O orçamento enviado ao cliente e as impressões são sempre em papel branco.</p></article>
 <article class="topico" id="backup"><h3>Backup (faça toda semana)</h3>
 <ul><li><kbd>Salvar backup no celular</kbd>: gera um arquivo .json na pasta Downloads.</li><li><kbd>Enviar backup</kbd>: compartilha o arquivo por Drive, WhatsApp, e-mail…</li><li><kbd>Restaurar de um arquivo</kbd>: substitui todos os dados pelos do backup.</li><li>O aviso de backup atrasado aparece depois do número de dias escolhido.</li></ul>
 <div class="aviso"><b>Importante</b>Os dados ficam só no celular. Sem backup, perder ou formatar o aparelho apaga tudo. Nunca coloque o arquivo de backup no GitHub.</div></article>
@@ -336,6 +333,7 @@ mark{background:#FFE48A;color:#1B2420;border-radius:3px;padding:0 1px}
 <button class="subir" id="subir" aria-label="Voltar ao topo">↑</button>
 
 <script>
+document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
 (() => {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const caps = $$('section.cap'), ind = $('#ind');
