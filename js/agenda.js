@@ -60,11 +60,11 @@ const Agenda = (() => {
       corpo = `<div class="card"><div class="calhead"><button data-nav="-1" aria-label="Mês anterior">‹</button><b>${(s => s.charAt(0).toUpperCase() + s.slice(1))(new Date(y, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }))}</b><button data-nav="1" aria-label="Próximo mês">›</button></div>
 <div class="cal">${['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'].map(d => `<span class="dow">${d}</span>`).join('')}${'<span></span>'.repeat(off)}${cel.join('')}</div>
 <button class="btn mini sec" style="margin-top:10px" data-hoje>Ir para hoje</button></div>
-<h2 class="dia" style="text-transform:capitalize">${diaSem(calDia)}, ${data(calDia)}</h2>${doDia.map(v => linha(v, cm, h)).join('') || '<p class="dica">Nenhuma visita neste dia.</p>'}
+<h2 class="dia ini-mai">${diaSem(calDia)}, ${data(calDia)}</h2>${doDia.map(v => linha(v, cm, h)).join('') || '<p class="dica">Nenhuma visita neste dia.</p>'}
 <button class="btn sec" data-n>+ Nova visita neste dia</button>`;
     } else {
       let ult = '';
-      corpo = L[vis].map(v => { const t = v.data !== ult ? `<h2 class="dia" style="text-transform:capitalize">${diaSem(v.data)}, ${data(v.data)}</h2>` : ''; ult = v.data; return t + linha(v, cm, h); }).join('') || `<div class="card vazio">${VAZIO[vis]}</div>`;
+      corpo = L[vis].map(v => { const t = v.data !== ult ? `<h2 class="dia ini-mai">${diaSem(v.data)}, ${data(v.data)}</h2>` : ''; ult = v.data; return t + linha(v, cm, h); }).join('') || `<div class="card vazio">${VAZIO[vis]}</div>`;
     }
     el.innerHTML = `<button class="btn" data-n>Nova visita</button>
 <div class="chips" style="margin-top:12px">${chips.map(([k, n, q, cls]) => `<button class="chip ${cls} ${vis === k ? 'on' : ''}" data-v="${k}">${n}${q != null ? ` <b>${q}</b>` : ''}</button>`).join('')}</div>

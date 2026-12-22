@@ -199,7 +199,8 @@ const Orc = (() => {
     const exMap = Object.fromEntries(exs.map(e => [e.id, e])), tNome = Object.fromEntries(tipos.map(t => [t.id, t.nome]));
     const opt = (ops, at) => ops.map(([v, t]) => `<option value="${esc(v)}" ${String(at ?? '') === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
     const sel = (k, ops, rot) => `<select data-k="${k}"${rot ? ` aria-label="${rot}"` : ''}>${opt(ops, st.o[k])}</select>`;
-    const inp = (k, r, t = 'text') => `<label class="campo"><span>${r}</span><input data-k="${k}" type="${t}" ${t === 'number' ? 'step="any" inputmode="decimal"' : ''} value="${esc(st.o[k] ?? '')}"></label>`;
+    const inp = (k, r, t = 'text') => App.campo(r, `<input data-k="${k}" type="${t}" ${t === 'number' ? 'step="any" inputmode="decimal"' : ''} value="${esc(st.o[k] ?? '')}">`, t);
+    const uniAj = () => st.o.ajusteModo === 'pct' ? '%' : 'R$'; // unidade mostrada no campo do desconto
     const ta = (k, r) => `<label class="campo"><span>${r}</span><textarea data-k="${k}" rows="3">${esc(st.o[k] ?? '')}</textarea></label>`;
     const linhaT = (r, v, b, cls = '') => `<div class="linha${cls}"><span>${r}</span>${b ? `<b>${v}</b>` : `<span>${v}</span>`}</div>`;
     // Resumo de valores: o que o cliente paga em cima; repasses e o que fica com você num bloco separado (não vai ao cliente)
@@ -237,12 +238,14 @@ const Orc = (() => {
       const v = { total: moeda(c.total), saldo: moeda(Math.max(0, c.total - pago)), aj: c.aj ? `${c.aj < 0 ? 'Desconto' : 'Acréscimo'} de ${moeda(Math.abs(c.aj))} no total` : 'Sem desconto nem acréscimo', desc: st.o.descricao || 'Sem descrição' };
       el.querySelectorAll('[data-v]').forEach(x => { if (v[x.dataset.v] != null) x.textContent = v[x.dataset.v]; });
       el.querySelectorAll('.barra-pag i').forEach(x => x.style.width = pct + '%');
+      el.querySelector('#uni-aj').dataset.u = uniAj();
     };
     // cabeçalho de cada seção: título, um resumo curto à direita e, se houver, uma ação
     const cabSec = (titulo, meta = '', acao = '') => `<div class="sec-h"><h2 class="sec-t">${titulo}</h2>${meta ? `<span class="sec-m">${meta}</span>` : ''}${acao}</div>`;
     // escolha curta (2 ou 3 opções) como botões lado a lado
     const seg = (k, ops, rot) => `<div class="seg" role="radiogroup" aria-label="${rot}">${ops.map(([v, t]) => `<label><input type="radio" name="seg-${k}" data-k="${k}" value="${esc(v)}"${String(st.o[k] ?? '') === String(v) ? ' checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>`;
     const SECOES = [['dados', 'Dados'], ['visitas', 'Visitas'], ['servicos', 'Serviços'], ['materiais', 'Materiais'], ['ajuste', 'Desconto'], ['pagamento', 'Pagamento'], ['condicoes', 'Condições']];
+    let sitPintada = st.o.status; // para animar as etapas só quando a situação muda
     let espiao = null; // destaca na barra de seções a seção que está na tela
     const LUPA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
 
@@ -273,7 +276,7 @@ const Orc = (() => {
   <div class="barra-pag" aria-hidden="true"><i style="width:${pct}%"></i></div>
   ${progresso(o.status, true)}
 </section>
-<nav class="secnav" aria-label="Seções do pedido">${SECOES.map(([k, t]) => `<button type="button" data-ir="${k}">${t}${cont[k] ? ` <small>${cont[k]}</small>` : ''}</button>`).join('')}</nav>
+<nav class="secnav vidro" aria-label="Seções do pedido">${SECOES.map(([k, t]) => `<button type="button" data-ir="${k}">${t}${cont[k] ? ` <small>${cont[k]}</small>` : ''}</button>`).join('')}</nav>
 
 <section class="card sec" id="sec-dados">${cabSec('Dados do pedido')}
   <label class="campo"><span>Cliente</span>${sel('clienteId', [['', '— escolha o cliente —'], ...clientes.map(x => [x.id, x.nome])])}</label>
@@ -302,7 +305,7 @@ const Orc = (() => {
 
 <section class="card sec" id="sec-ajuste">${cabSec('Desconto ou acréscimo')}
   <div class="campo">${seg('ajusteSinal', [[-1, 'Desconto'], [1, 'Acréscimo']], 'Desconto ou acréscimo')}</div>
-  <div class="duas"><div class="campo"><span>Em</span>${seg('ajusteModo', [['valor', 'R$'], ['pct', '%']], 'Em reais ou em percentual')}</div>${inp('ajusteValor', 'Valor', 'number')}</div>
+  <div class="duas"><div class="campo"><span>Em</span>${seg('ajusteModo', [['valor', 'R$'], ['pct', '%']], 'Em reais ou em percentual')}</div>${inp('ajusteValor', 'Valor (R$)', 'number').replace('data-u="R$"', () => `data-u="${uniAj()}" id="uni-aj"`)}</div>
   <p class="dica" data-v="aj">${c.aj ? `${c.aj < 0 ? 'Desconto' : 'Acréscimo'} de ${moeda(Math.abs(c.aj))} no total` : 'Sem desconto nem acréscimo'}</p>
 </section>
 
@@ -330,9 +333,11 @@ const Orc = (() => {
   ${o.id ? `${o.servicoId ? `<a class="btn sec" href="#/servico?id=${o.servicoId}">Ver serviço</a>` : ''}<a class="btn sec" href="#/orcamento-doc?id=${o.id}">Enviar orçamento para o cliente</a>
   <details class="mais-acoes"><summary>Mais opções</summary><button class="btn sec" data-a="modelo">Salvar como modelo recorrente</button><button class="btn sec" data-a="dup">Duplicar</button>${o.status === 'cancelado' ? '<button class="btn" data-a="restaurar">Restaurar pedido</button><button class="btn perigo" data-a="delDef">Excluir definitivamente</button>' : '<button class="btn perigo" data-a="del">Excluir pedido</button>'}</details>` : ''}
 </section>`;
+      if (sitPintada !== o.status) { sitPintada = o.status; el.querySelector('.prog').classList.add('anda'); }
       scrollTo(0, y);
-      // barra de seções: fica logo abaixo do topo e marca a seção visível
-      el.style.setProperty('--topo-h', (document.querySelector('.topo')?.offsetHeight || 0) + 'px');
+      // barra de seções: fica logo abaixo do topo (que flutua, por isso a margem entra na conta) e marca a seção visível
+      const topo = document.querySelector('.topo');
+      el.style.setProperty('--topo-h', topo ? topo.offsetHeight + parseFloat(getComputedStyle(topo).top) + 8 + 'px' : '0px');
       if (espiao) espiao.disconnect();
       if ('IntersectionObserver' in window) {
         const bts = Object.fromEntries([...el.querySelectorAll('[data-ir]')].map(b => [b.dataset.ir, b]));
@@ -512,12 +517,11 @@ const Orc = (() => {
   App.blocosInicio?.push(async () => {
     await expirar();
     const [os, cs, ats, mats, vs] = await Promise.all(['orcamentos', 'clientes', 'orcamentoAtividades', 'orcamentoMateriais', 'visitas'].map(s => DB.todos(s))), nome = Object.fromEntries(cs.map(c => [c.id, c.nome]));
-    const porValor = ordemDe('inicio') === 'valor';
     const l = ordenar(os.filter(o => ['rascunho', 'enviado', 'aprovado', 'execucao'].includes(o.status)).map(o => ({ o, prio: prioDe(o), visita: proxVisita(vs, o.id, o.servicoId),
       valor: calcular(o, ats.filter(a => a.orcamentoId === o.id), mats.filter(m => m.orcamentoId === o.id)).total })),
       'inicio', (a, b) => FLUXO.indexOf(b.o.status) - FLUXO.indexOf(a.o.status) || a.o.numero.localeCompare(b.o.numero));
-    return `<div class="card"><h2>Pedidos em aberto</h2>${seletorOrdem('inicio')}${dicaPrio() ? '' : '<p class="dica">Toque na estrela para mudar a prioridade.</p>'}${l.slice(0, 8).map(({ o, visita, valor }) => `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span><span class="nm">${esc(nome[o.clienteId] || '?')}</span><small>${esc(o.descricao || '')} · ${o.numero}${porValor ? ' · ' + moeda(valor) : ''}${txtVisita(visita)}</small><span class="etq st">${ETAPA[o.status]}</span> ${etqPrio(o, true)}${miniProg(o.status)}</span><span>›</span></a>`).join('') || '<p class="dica">Nenhum pedido em aberto.</p>'}
-${l.length > 8 ? `<a class="btn mini sec" href="#/orcamentos">Ver todos (${l.length})</a>` : ''}<div class="legenda">${FLUXO.map(k => `<span class="etq st s-${k}">${ETAPA[k]}</span>`).join('')}</div></div>`;
+    return `<div class="card"><h2>Pedidos em aberto</h2>${seletorOrdem('inicio')}${dicaPrio() ? '' : '<p class="dica">Toque na estrela para mudar a prioridade.</p>'}${l.slice(0, 8).map(({ o, visita, valor }) => `<a class="linha ped s-${o.status}" href="#/orcamento?id=${o.id}"><span><span class="nm">${esc(nome[o.clienteId] || '?')}</span><small>${esc(o.descricao || '')}${txtVisita(visita)}</small><span class="etq st">${ETAPA[o.status]}</span> ${etqPrio(o, true)}${miniProg(o.status)}</span><span><b>${moeda(valor)}</b><span class="num">${o.numero}</span></span></a>`).join('') || '<p class="dica">Nenhum pedido em aberto.</p>'}
+${l.length > 8 ? `<a class="btn mini sec" href="#/orcamentos">Ver todos (${l.length})</a>` : ''}</div>`;
   });
 
   // toque na estrela de prioridade (tela inicial): escolhe a prioridade sem abrir o pedido

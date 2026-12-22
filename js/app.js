@@ -13,13 +13,41 @@ const App = (() => {
   const carregarCfg = async () => (await DB.todos('configuracoes')).forEach(r => cfg[r.chave] = r.valor);
   const setCfg = (k, v) => { cfg[k] = v; return DB.salvar('configuracoes', { chave: k, valor: v }); };
 
-  // ---- tema
+  // ---- ícones de linha, no mesmo traço da barra inferior
+  const ICONES = {
+    backup: '<path d="M12 4v10M8 10.5l4 4 4-4"/><path d="M4.5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V15"/>',
+    aparencia: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor"/>',
+    pedidos: '<rect x="5" y="4.5" width="14" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5"/><path d="M8.5 10h7M8.5 13.5h7M8.5 17h4"/>',
+    empresa: '<path d="M4 10l1.5-5.5h13L20 10"/><path d="M4 10a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 13v7h13v-7M10 20v-4h4v4"/>',
+    busca: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    clientes: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/>',
+    terceirizados: '<circle cx="9" cy="8.5" r="3.5"/><path d="M2.5 19.500c.5-3.5 3-5.5 6.5-5.500s6 2 6.5 5.5"/><path d="M15.5 5.300a3.5 3.5 0 0 1 0 6.400M18 14.600c2 .8 3.2 2.5 3.5 4.9"/>',
+    auxiliares: '<path d="M4 16.500a8 8 0 0 1 16 0z"/><path d="M2.5 16.500h19M10 9V5.500h4V9"/>',
+    materiais: '<path d="M12 3.5 3.5 8 12 12.5 20.5 8z"/><path d="M3.5 12 12 16.5 20.5 12M3.5 16 12 20.5 20.5 16"/>',
+    fornecedores: '<path d="M2.5 6h11.500v10.500H2.500zM14 10h4l3.5 3.500v3H14z"/><circle cx="7" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+    tipos: '<path d="M3.5 11.500v-8h8l9 9-8 8z"/><circle cx="8" cy="8" r="1.3"/>',
+    compras: '<path d="M3 4.500h2.500l2.5 11h10l2.5-8H6.5"/><circle cx="9.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>',
+    modelos: '<path d="M4.5 11a7.5 7.5 0 0 1 13-4.500L20 9M20 4v5h-5"/><path d="M19.5 13a7.5 7.5 0 0 1-13 4.500L4 15M4 20v-5h5"/>',
+    financeiro: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.500v5M18 9.500v5"/>',
+    despesas: '<path d="M5.5 3.500h13v17l-2.2-1.5-2.1 1.5-2.2-1.5-2.2 1.5-2.1-1.5-2.2 1.500z"/><path d="M9 8.500h6M9 12.500h6"/>',
+    relatorios: '<path d="M4 4v16h16"/><path d="M8.5 16v-4M13 16V8M17.5 16v-6"/>',
+    config: '<path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>',
+    ajuda: '<circle cx="12" cy="12" r="8.5"/><path d="M9.5 9.700a2.5 2.5 0 1 1 3.6 2.300c-.8.4-1.1.9-1.1 1.7"/><path d="M12 16.700v.1"/>',
+    sistema: '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>'
+  };
+  const icone = k => `<span class="icone" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONES[k]}</svg></span>`;
+
+  // ---- tema (claro/escuro) e paleta; as cores estão em css/temas.css
+  const PALETAS = [['azul-cristal', 'Azul Cristal'], ['oceano', 'Oceano'], ['indigo', 'Índigo'], ['grafite', 'Grafite'], ['oficina', 'Oficina']];
+  const paleta = () => PALETAS.some(([k]) => k === cfg.paleta) ? cfg.paleta : PALETAS[0][0];
   const mq = matchMedia('(prefers-color-scheme: dark)');
   function aplicarTema() {
-    const t = cfg.tema || 'auto', escuro = t === 'escuro' || (t === 'auto' && mq.matches);
-    document.documentElement.dataset.tema = escuro ? 'escuro' : 'claro';
-    try { localStorage.setItem('tema', t); } catch (_) {}
-    $('meta[name=theme-color]').content = escuro ? '#1F3D35' : '#2F5D50';
+    const t = cfg.tema || 'auto', escuro = t === 'escuro' || (t === 'auto' && mq.matches),
+      raiz = document.documentElement, tema = escuro ? 'escuro' : 'claro';
+    raiz.dataset.tema = tema; raiz.dataset.paleta = paleta();
+    const op = $(`[name=cores][value="${paleta()} ${tema}"]`); if (op) op.checked = true; // Configurações aberta quando o celular muda de tema
+    try { localStorage.setItem('tema', t); localStorage.setItem('paleta', paleta()); } catch (_) {}
+    $('meta[name=theme-color]').content = getComputedStyle(raiz).getPropertyValue('--bg').trim();
   }
 
   // ---- avisos e diálogos
@@ -31,6 +59,23 @@ const App = (() => {
       const d = dialogo(`<form method="dialog"><p>${esc(msg)}</p><div class="acoes"><button value="n" class="btn sec">Cancelar</button><button value="s" class="btn ${perigo ? 'perigo' : ''}">${esc(ok)}</button></div></form>`);
       d.onclose = () => res(d.returnValue === 's');
     });
+  }
+  // rótulo + controle. Número com "(R$)" no rótulo mostra o R$ dentro do campo, e o rótulo fica mais curto.
+  function campo(rotulo, ctl, tipo) {
+    const rs = tipo === 'number' && rotulo.includes(' (R$)');
+    return `<label class="campo"><span>${rs ? rotulo.replace(' (R$)', '') : rotulo}</span>${rs ? `<span class="cp" data-u="R$">${ctl}</span>` : ctl}</label>`;
+  }
+  // mostra o erro logo abaixo do campo, no lugar do balão do navegador; some quando a pessoa corrige
+  function errosNoCampo(form) {
+    let n = 0;
+    form.addEventListener('invalid', e => {
+      e.preventDefault(); const t = e.target; if (form.querySelector('[aria-invalid=true]') === null) t.focus();
+      if (t.getAttribute('aria-invalid')) return;
+      const m = document.createElement('small'); m.className = 'erro'; m.id = 'erro-' + n++;
+      m.textContent = t.validity.valueMissing ? 'Preencha este campo.' : t.validationMessage;
+      t.setAttribute('aria-invalid', 'true'); t.setAttribute('aria-describedby', m.id); t.closest('.campo')?.append(m);
+      t.addEventListener('input', () => { t.removeAttribute('aria-invalid'); t.removeAttribute('aria-describedby'); m.remove(); }, { once: true });
+    }, true);
   }
   // campos: [{nome, rotulo, tipo: text|number|tel|date|time|textarea|select|checkbox|secao|atalho, opcoes:[[valor,texto]], obrig,
   //           mostrarSe:'nomeDoCheckbox', ocultarSe:'nomeDoCheckbox', grupo:true (destaque), valor (atalho)}]
@@ -48,12 +93,13 @@ const App = (() => {
           if (c.tipo === 'select') ctl = `<select name="${c.nome}">${c.opcoes.map(o => `<option value="${esc(o[0])}" ${String(o[0]) === String(val) ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
           else if (c.tipo === 'textarea') ctl = `<textarea name="${c.nome}" rows="3">${esc(val)}</textarea>`;
           else ctl = `<input name="${c.nome}" type="${c.tipo || 'text'}" value="${esc(val)}" ${c.tipo === 'number' ? 'step="any" inputmode="decimal"' : ''} ${c.obrig ? 'required' : ''}>`;
-          h = `<label class="campo"><span>${esc(c.rotulo)}</span>${ctl}</label>`;
+          h = campo(esc(c.rotulo), ctl, c.tipo);
         }
         const se = c.mostrarSe || c.ocultarSe;
         return se || c.grupo ? `<div class="${c.grupo ? 'grupo' : ''}" ${se ? `data-se="${se}" data-inv="${c.ocultarSe ? 1 : 0}"${c.eq ? ` data-eq="${esc(c.eq)}"` : ''}` : ''}>${h}</div>` : h;
       }).join('');
       const d = dialogo(`<form method="dialog"><h2>${esc(titulo)}</h2>${linhas}<div class="acoes"><button type="button" data-x class="btn sec">Cancelar</button><button value="s" class="btn">Salvar</button></div></form>`);
+      errosNoCampo(d.querySelector('form'));
       // mostrarSe: checkbox marcado, ou (com eq) select com um dos valores; só aparece se o campo de que depende também estiver visível
       const atualiza = () => d.querySelectorAll('[data-se]').forEach(w => {
         const k = d.querySelector(`[name="${w.dataset.se}"]`); if (!k) { w.hidden = false; return; }
@@ -151,7 +197,7 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
   // profundidade de cada tela no histórico do app, guardada em history.state.p (1 = primeira tela aberta).
   // O Voltar só usa history.back() quando há uma tela do app antes desta; senão sairia do sistema.
   // Ao trocar o endereço com replaceState, passe history.state para não perder a profundidade.
-  let prof = 0, paiAtual = 'mais';
+  let prof = 0, paiAtual = 'mais', telaAtual = null;
   function voltar() {
     if (prof > 1) history.back();
     else location.hash = '#/' + paiAtual; // abriu direto nesta tela (ou já voltou até a primeira): vai para a tela de origem
@@ -164,11 +210,15 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
     $('#titulo').textContent = r.titulo;
     const aba = ABAS.includes(c) || !rotas[c];
     $('#voltar').hidden = aba; paiAtual = r.voltar || (r.nav && r.nav !== 'mais' ? r.nav : 'mais');
-    document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('on', a.dataset.r === (NAV.includes(ativa) ? ativa : 'mais')));
+    const item = NAV.includes(ativa) ? ativa : 'mais';
+    $('.nav').style.setProperty('--i', ABAS.indexOf(item)); // posição da pílula
+    document.querySelectorAll('.nav a').forEach(a => { const on = a.dataset.r === item; a.classList.toggle('on', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     const el = $('#tela'); el.innerHTML = '';
     el.onclick = el.onchange = el.oninput = el.onkeydown = null; // cada tela liga os seus; sem isto, o da tela anterior continuaria ativo (ex.: Agenda abria "Nova visita" em Serviços)
     try { await r.render(el); } catch (e) { el.innerHTML = `<div class="alerta">Não foi possível abrir esta tela: ${esc(e.message || e)}</div>`; console.error(e); }
     window.scrollTo(0, 0);
+    if (telaAtual !== null && telaAtual !== location.hash && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate?.({ opacity: [0, 1] }, { duration: 200, easing: 'ease-out' });
+    telaAtual = location.hash;
   }
 
   function rotasBase() {
@@ -178,7 +228,7 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
     // a ajuda é uma página separada (ajuda.html); replace evita voltar para cá com o botão Voltar
     rota('ajuda', { titulo: 'Ajuda', render: () => location.replace('ajuda.html') });
     rota('mais', { titulo: 'Mais', render: el => el.innerHTML = MENU.map(([grupo, itens]) =>
-      `<div class="card"><h2>${grupo}</h2>${itens.map(([c, t]) => `<a class="linha" href="#/${c}"><span>${t}${rotas[c].pendente ? `<small>Etapa ${rotas[c].pendente}</small>` : ''}</span><span>›</span></a>`).join('')}</div>`).join('') });
+      `<div class="card"><h2>${grupo}</h2>${itens.map(([c, t]) => `<a class="linha" href="#/${c}"><span class="com-icone">${icone(c)}${t}${rotas[c].pendente ? `<small>Etapa ${rotas[c].pendente}</small>` : ''}</span><span>›</span></a>`).join('')}</div>`).join('') });
   }
 
   // ---- tela inicial: avisos vindos de "provedores" (cada módulo pode registrar o seu)
@@ -225,6 +275,6 @@ ${p.modo !== 'mes' || p.mes !== hoje().slice(0, 7) ? '<button type="button" clas
       $('#tela').innerHTML = `<div class="alerta">Não foi possível abrir o banco de dados do aparelho: ${esc(e.message || e)}</div>`;
     }
   }
-  return { $, esc, moeda, data, dataHora, hoje, diasDesde, get cfg() { return cfg; }, setCfg, carregarCfg, aplicarTema,
+  return { PALETAS, paleta, icone, campo, $, esc, moeda, data, dataHora, hoje, diasDesde, get cfg() { return cfg; }, setCfg, carregarCfg, aplicarTema,
     escolherFotos, galeria, verFoto, novoPeriodo, intervalo, seletorPeriodo, ligarPeriodo, toast, dialogo, confirmar, formulario, rota, ir, provedoresLembrete, blocosInicio, pedirPersistencia, iniciar };
 })();
