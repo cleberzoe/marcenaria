@@ -1,0 +1,52 @@
+/* Cores, fonte e vidro do sistema. Usado pelo app (index.html) e pela Ajuda (ajuda.html).
+   A paleta e o tema vêm de <html data-paleta="…" data-tema="claro|escuro">; as amostras em Configurações
+   usam os mesmos atributos num elemento menor. Contraste conferido: texto com 4,5:1 ou mais sobre --bg, --sup e --campo;
+   --bd-campo com 3:1 ou mais. Ao criar uma paleta, inclua-a também em App.PALETAS (js/app.js). */
+@font-face{font-family:"Figtree";src:url(../fonts/figtree.woff2) format("woff2");font-weight:300 900;font-style:normal;font-display:swap}
+
+/* Azul Cristal: padrão; Liquid Glass azul, luminoso e limpo */
+:root,[data-paleta=azul-cristal][data-tema=claro]{--bg:#EAF2FC;--sup:#FFFFFF;--campo:#F4F8FE;--tx:#0D1F3C;--mudo:#4A5D7C;--bd:#D3E0F2;--bd-campo:#7388A8;--prim:#0B5FD9;--ptx:#FFFFFF;--ac:#0B6F93}
+[data-paleta=azul-cristal][data-tema=escuro]{--bg:#081223;--sup:#111F36;--campo:#0C182B;--tx:#E8F0FC;--mudo:#9DB1CF;--bd:#243653;--bd-campo:#5F7799;--prim:#6CB0FF;--ptx:#06162E;--ac:#5FD3F0}
+/* Oceano: azul-petróleo, calmo */
+[data-paleta=oceano][data-tema=claro]{--bg:#E6F4F6;--sup:#FFFFFF;--campo:#F1F9FA;--tx:#08282F;--mudo:#456068;--bd:#CBE2E6;--bd-campo:#6C8B92;--prim:#0A6E86;--ptx:#FFFFFF;--ac:#1C62C4}
+[data-paleta=oceano][data-tema=escuro]{--bg:#05171C;--sup:#0D262D;--campo:#081D23;--tx:#E2F4F7;--mudo:#96B5BC;--bd:#1D3D46;--bd-campo:#577C85;--prim:#4FCBE0;--ptx:#04191E;--ac:#82B4FF}
+/* Índigo: azul-violeta, mais tecnológico */
+[data-paleta=indigo][data-tema=claro]{--bg:#EFF0FD;--sup:#FFFFFF;--campo:#F6F7FE;--tx:#1A1B41;--mudo:#565A80;--bd:#DADCF5;--bd-campo:#8084AB;--prim:#4A49D6;--ptx:#FFFFFF;--ac:#0A68B0}
+[data-paleta=indigo][data-tema=escuro]{--bg:#0D0D22;--sup:#191A38;--campo:#12132B;--tx:#ECEDFD;--mudo:#A9ACD2;--bd:#2D2F57;--bd-campo:#6E72A0;--prim:#A3A5FF;--ptx:#111133;--ac:#6CC4FF}
+/* Grafite: azul-acinzentado, sóbrio */
+[data-paleta=grafite][data-tema=claro]{--bg:#EEF1F5;--sup:#FFFFFF;--campo:#F6F8FA;--tx:#161D27;--mudo:#505C6C;--bd:#D9DFE7;--bd-campo:#7C8897;--prim:#2C4A6E;--ptx:#FFFFFF;--ac:#0B6BCB}
+[data-paleta=grafite][data-tema=escuro]{--bg:#0E1116;--sup:#191E26;--campo:#13171E;--tx:#EDF1F6;--mudo:#A3AEBC;--bd:#2B333E;--bd-campo:#6B7787;--prim:#A9C7EA;--ptx:#0F1B2A;--ac:#5FB0FF}
+/* Oficina: o verde e latão atuais, para quem preferir a identidade de hoje */
+[data-paleta=oficina][data-tema=claro]{--bg:#F2F4F1;--sup:#FFFFFF;--campo:#F7F9F6;--tx:#1B2420;--mudo:#55635C;--bd:#D5DDD8;--bd-campo:#7A8A82;--prim:#2F5D50;--ptx:#FFFFFF;--ac:#8A6412}
+[data-paleta=oficina][data-tema=escuro]{--bg:#111815;--sup:#1B2622;--campo:#151E1A;--tx:#E6EDE9;--mudo:#9DADA5;--bd:#2C3A34;--bd-campo:#66786F;--prim:#6FB59F;--ptx:#0E1713;--ac:#D9A94A}
+
+/* Situações e avisos: iguais em todas as paletas, para o significado não mudar */
+:root{--s-rascunho:#52627A;--s-enviado:#0B66C3;--s-aprovado:#6B45C6;--s-execucao:#0A7180;--s-concluido:#1F7A45;--s-fora:#5F646D;--perigo:#C0282D;--ok:#1F7A45;--aviso:#8F5600}
+html[data-tema=escuro]{--s-rascunho:#A9B8CE;--s-enviado:#74B6FF;--s-aprovado:#BBA2FF;--s-execucao:#4FD0DE;--s-concluido:#6FD398;--s-fora:#A6ACB6;--perigo:#FF8F8A;--ok:#6FD398;--aviso:#F2BC57}
+:root{--c-prox:var(--s-enviado);--c-hoje:var(--aviso);--c-atr:var(--perigo);--c-real:var(--ok);--c-canc:var(--s-fora);
+ --tinta:12%;--avbg:color-mix(in srgb,var(--aviso) 12%,var(--sup));--curva:cubic-bezier(.2,.8,.2,1)}
+html[data-tema=escuro]{--tinta:16%;--avbg:color-mix(in srgb,var(--aviso) 16%,var(--sup))}
+html{color-scheme:light}html[data-tema=escuro]{color-scheme:dark}
+
+/* Fundo com dois brilhos parados: é o que dá cor ao vidro */
+body{background:var(--bg)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+ radial-gradient(70% 40% at 10% 0,color-mix(in srgb,var(--prim) 26%,transparent),transparent),
+ radial-gradient(60% 40% at 100% 90%,color-mix(in srgb,var(--ac) 22%,transparent),transparent)}
+
+/* Vidro: só para o que flutua (cabeçalho, barras, janelas e aviso). Texto sobre vidro usa --tx, nunca --mudo.
+   1º sólido, em qualquer aparelho; 2º translúcido, onde há suporte; 3º sólido de novo para quem pede menos transparência. */
+.vidro{--vb:color-mix(in srgb,var(--prim) 10%,var(--sup));--va:68%;background:var(--vb);color:var(--tx);border:1px solid var(--bd);border-radius:24px}
+html[data-tema=escuro] .vidro{--va:72%}
+html .vidro.denso{--vb:color-mix(in srgb,var(--prim) 3%,var(--sup));--va:96%} /* janelas: muito texto e campos */
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)){
+ .vidro{background:color-mix(in srgb,var(--vb) var(--va),transparent);
+  -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%); /* valores fixos: o Safari não aceita variáveis aqui */
+  border-color:rgba(255,255,255,.6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -1px 0 color-mix(in srgb,var(--prim) 14%,transparent),0 8px 24px -8px color-mix(in srgb,var(--tx) 28%,transparent)}
+ html[data-tema=escuro] .vidro{border-color:rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 10px 28px -8px rgba(0,0,0,.6)}
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ html .vidro,html[data-tema=escuro] .vidro{background:var(--vb);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--bd-campo)}
+}
+@media print{body{background:#fff}body::before{display:none}}

@@ -52,7 +52,7 @@
       const inp = (r, k, t = 'text', ex = '') => `<label class="campo"><span>${r}</span><input data-cfg="${k}" data-t="${t}" type="${t}" ${t === 'number' ? 'step="any" inputmode="decimal"' : ''} value="${esc(c[k] ?? '')}" ${ex}></label>`;
       const sel = (r, k, ops) => `<label class="campo"><span>${r}</span><select data-cfg="${k}" data-t="text">${ops.map(o => `<option value="${o[0]}" ${c[k] === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>`;
       el.innerHTML = `
-<details class="card" open><summary>Backup</summary>
+<details class="card" open><summary>${App.icone('backup')}Backup</summary>
   <div class="${atrasado ? 'alerta' : 'dica'}">Último backup: ${c.ultimoBackup ? dataHora(c.ultimoBackup) + ` (há ${dias} ${dias === 1 ? 'dia' : 'dias'})` : 'nunca feito'}${atrasado ? ' — backup desatualizado!' : ''}</div>
   <button class="btn" data-a="baixar">Salvar backup no celular</button>
   <button class="btn sec" data-a="compartilhar">Enviar backup (Drive, WhatsApp…)</button>
@@ -63,17 +63,19 @@
   <ol class="passos"><li>Toque em “Salvar backup no celular”. O arquivo .json vai para Downloads.</li><li>Copie esse arquivo para um lugar seguro: Google Drive, e-mail ou computador.</li><li>Para restaurar (celular novo ou dados perdidos): abra o sistema, toque em “Restaurar de um arquivo” e escolha o .json.</li></ol>
   <p class="dica">Restaurar substitui todos os dados atuais. Faça backup com frequência: se o Chrome for desinstalado ou os dados do site forem apagados, só o backup recupera tudo.</p>
 </details>
-<details class="card"><summary>Aparência</summary>
-  ${sel('Tema', 'tema', [['auto', 'Automático (igual ao celular)'], ['claro', 'Claro'], ['escuro', 'Escuro']])}
+<details class="card"><summary>${App.icone('aparencia')}Aparência</summary>
+  <label class="chk"><input type="checkbox" data-a="temaAuto"${(c.tema || 'auto') === 'auto' ? ' checked' : ''}> Alternar entre claro e escuro junto com o celular</label>
+  <fieldset class="paletas"><legend>Cores do sistema</legend>${App.PALETAS.map(([v, t]) => ['claro', 'escuro'].map(m => `<label><input type="radio" name="cores" value="${v} ${m}"${App.paleta() === v && document.documentElement.dataset.tema === m ? ' checked' : ''}><span><span class="am" data-paleta="${v}" data-tema="${m}" aria-hidden="true"><i></i><i></i><i></i></span><b>${t}<small>${m === 'claro' ? 'Claro' : 'Escuro'}</small></b></span></label>`).join('')).join('')}</fieldset>
+  <p class="dica">Escolher uma opção de cor mantém esse tom, claro ou escuro, o dia todo. Para acompanhar o celular, marque a caixa acima.</p>
 </details>
-<details class="card"><summary>Pedidos e terceirização</summary>
+<details class="card"><summary>${App.icone('pedidos')}Pedidos e terceirização</summary>
   ${inp('Percentual padrão de terceirização (%)', 'percTerceiro', 'number', 'min="0" max="100"')}
   ${sel('O percentual incide sobre', 'basePerc', [['servico', 'Somente o serviço (mão de obra)'], ['servicoMaterial', 'Serviço + materiais']])}
   ${inp('Validade do orçamento (dias)', 'validadeDias', 'number', 'min="1"')}
   ${inp('Garantia padrão (dias, contada da conclusão)', 'garantiaDias', 'number', 'min="0"')}
   <label class="chk"><input type="checkbox" data-cfg="mostrarTelOS" data-t="bool" ${c.mostrarTelOS ? 'checked' : ''}> Mostrar telefone do cliente na ordem de serviço do terceiro</label>
 </details>
-<details class="card"><summary>Dados da empresa</summary>
+<details class="card"><summary>${App.icone('empresa')}Dados da empresa</summary>
   ${inp('Nome', 'empresaNome')}${inp('Telefone', 'empresaTel', 'tel')}
   <label class="campo"><span>Rodapé do orçamento</span><textarea data-cfg="empresaRodape" data-t="text" rows="3">${esc(c.empresaRodape)}</textarea></label>
   ${c.empresaLogo ? `<img class="logo" src="${c.empresaLogo}" alt="Logotipo">` : ''}
@@ -81,12 +83,12 @@
   ${c.empresaLogo ? '<button class="btn sec" data-a="logoX">Remover logotipo</button>' : ''}
   <input type="file" id="arqLogo" accept="image/*" hidden>
 </details>
-<details class="card"><summary>Sites para pesquisar preços</summary>
+<details class="card"><summary>${App.icone('busca')}Sites para pesquisar preços</summary>
   <p class="dica">Escreva {termo} no endereço, no lugar do nome do material.</p>
   ${sites.map(s => `<div class="linha"><span>${esc(s.nome)}${s.ativo ? '' : '<small>Desativado</small>'}</span><span><button class="btn mini sec" data-a="siteE" data-id="${s.id}">Editar</button></span></div>`).join('') || '<p class="dica">Nenhum site cadastrado.</p>'}
   <button class="btn sec" data-a="siteN">Adicionar site</button>
 </details>
-<details class="card"><summary>Sistema</summary>
+<details class="card"><summary>${App.icone('sistema')}Sistema</summary>
   <div class="linha"><span>Versão do sistema</span><b>${VERSAO_APP}</b></div>
   <div class="linha"><span>Versão do banco de dados</span><b>${VERSAO_BANCO}</b></div>
   <div class="linha"><span>Armazenamento protegido</span><b>${persist ? 'Sim' : 'Não'}</b></div>
@@ -95,12 +97,19 @@
 </details>`;
 
       el.onchange = async e => {
-        const t = e.target; if (!t.dataset.cfg || t.id === 'arqBackup' || t.id === 'arqLogo') return;
+        const t = e.target; 
+        // cores: cada opção é uma paleta + claro/escuro; a caixa "junto com o celular" volta o tema para automático
+        const auto = el.querySelector('[data-a=temaAuto]');
+        if (t.name === 'cores' || t === auto) {
+          if (t === auto) await App.setCfg('tema', auto.checked ? 'auto' : document.documentElement.dataset.tema);
+          else { const [p, m] = t.value.split(' '); await Promise.all([App.setCfg('paleta', p), App.setCfg('tema', m)]); auto.checked = false; }
+          App.aplicarTema(); return toast('Salvo.');
+        }
+        if (!t.dataset.cfg || t.id === 'arqBackup' || t.id === 'arqLogo') return;
         let v = t.value;
         if (t.dataset.t === 'bool') v = t.checked;
         else if (t.dataset.t === 'number') { v = t.value === '' ? null : Number(t.value); if (t.dataset.cfg === 'percTerceiro' && v !== null) v = Math.min(100, Math.max(0, v)); }
         await App.setCfg(t.dataset.cfg, v);
-        if (t.dataset.cfg === 'tema') App.aplicarTema();
         toast('Salvo.');
       };
       el.onclick = async e => {

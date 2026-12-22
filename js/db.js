@@ -20,7 +20,7 @@ const DB = (() => {
     compras: { idx: ['fornecedorId', 'servicoId'] }
   };
   const PADROES = {
-    tema: 'auto', percTerceiro: 30, basePerc: 'servico', validadeDias: 30, avisoBackupDias: 15,
+    tema: 'auto', paleta: 'azul-cristal', percTerceiro: 30, basePerc: 'servico', validadeDias: 30, avisoBackupDias: 15,
     garantiaDias: 90, ultimoBackup: null, mostrarTelOS: false,
     empresaNome: '', empresaTel: '', empresaRodape: '', empresaLogo: ''
   };
